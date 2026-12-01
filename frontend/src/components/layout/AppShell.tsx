@@ -13,23 +13,28 @@ import {
   PlusCircle,
   FileCheck2,
   UserCog,
+  CheckCircle2,
 } from 'lucide-react';
 import type { CivicComplaint } from '../../types/civic';
 import { useAuth } from '../../context/AuthContext';
 import { CitizenPortal } from '../../pages/CitizenPortal';
 import { CitizenProfile } from '../../pages/CitizenProfile';
 import { AuthorityDashboard } from '../../pages/AuthorityDashboard';
+import { FieldWorkerPortal } from '../../pages/FieldWorkerPortal';
 
 export type TabKey = 'authority' | 'map' | 'citizen' | 'worker';
 export type CitizenSubRoute = 'report' | 'submission' | 'profile';
+export type WorkerSubRoute = 'queue' | 'completed';
 
 interface AppShellProps {
   complaints: CivicComplaint[];
   activeTab: TabKey;
   subRoute?: CitizenSubRoute;
+  workerSubRoute?: WorkerSubRoute;
   onTabChange: (tab: TabKey) => void;
   onNavigateHome: () => void;
   onNavigateSubRoute?: (subRoute: CitizenSubRoute) => void;
+  onNavigateWorkerSubRoute?: (subRoute: WorkerSubRoute) => void;
   onAddComplaint?: (newComplaint: CivicComplaint) => void;
   onUpdateComplaint?: (updatedComplaint: CivicComplaint) => void;
 }
@@ -38,9 +43,11 @@ export const AppShell: React.FC<AppShellProps> = ({
   complaints,
   activeTab,
   subRoute = 'report',
+  workerSubRoute = 'queue',
   onTabChange,
   onNavigateHome,
   onNavigateSubRoute,
+  onNavigateWorkerSubRoute,
   onAddComplaint,
   onUpdateComplaint,
 }) => {
@@ -115,30 +122,14 @@ export const AppShell: React.FC<AppShellProps> = ({
         );
       case 'worker':
         return (
-          <div className="rounded-xl border border-[#DDE3EA] bg-white p-6 shadow-xs">
-            <div className="flex items-center justify-between pb-4 border-b border-[#E3E8EE]">
-              <div>
-                <h2 className="text-xl font-bold text-[#0F1B2A]">Field Worker Mobile Queue</h2>
-                <p className="text-sm text-[#5B6B7C]">Field repair inspection, status progression, and photographic resolution proof</p>
-              </div>
-              <span className="font-mono text-xs px-3 py-1 bg-[#F5F7FA] text-[#0F1B2A] rounded-md border border-[#E3E8EE] tabular-nums font-semibold">
-                Assigned: {complaintCount} Tasks
-              </span>
-            </div>
-            <div className="mt-6 p-6 rounded-xl bg-[#F5F7FA] border border-[#E3E8EE] text-[#44546A]">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white border border-[#E3E8EE] text-[#1F4FE0]">
-                  <Wrench className="w-5 h-5" strokeWidth={1.75} />
-                </div>
-                <div>
-                  <p className="font-bold text-sm text-[#0F1B2A]">Work Queue Active</p>
-                  <p className="text-xs text-[#5B6B7C] mt-0.5">
-                    {complaintCount} work orders queued by deadline priority for crew dispatch and photographic verification.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
+          <FieldWorkerPortal
+            complaints={complaints}
+            onUpdateComplaint={(updated) => onUpdateComplaint?.(updated)}
+            crewLeadName={user?.name}
+            crewBadgeId={user?.badgeId}
+            crewDepartment={user?.department}
+            defaultTab={workerSubRoute === 'completed' ? 'completed' : 'assigned'}
+          />
         );
       default:
         return null;
@@ -283,6 +274,30 @@ export const AppShell: React.FC<AppShellProps> = ({
                   </div>
                 )}
               </div>
+            ) : user?.role === 'worker' ? (
+              <div className="space-y-1">
+                {!isCollapsed && <div className="px-3 pt-2 pb-1 text-[11px] font-bold text-[#7A8999] uppercase tracking-wider">Field Crew</div>}
+                <button
+                  onClick={() => onNavigateWorkerSubRoute?.('queue')}
+                  className={`w-full flex items-center ${isCollapsed ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-xs font-semibold ${workerSubRoute === 'queue' ? 'bg-[#F5F7FA] text-[#0F1B2A] border border-[#DDE3EA] shadow-2xs' : 'text-[#44546A] hover:bg-[#F5F7FA]/70 hover:text-[#0F1B2A]'}`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className={workerSubRoute === 'queue' ? 'text-[#1F4FE0]' : 'text-[#7A8999]'}><Wrench className="w-4 h-4" strokeWidth={1.75} /></span>
+                    {!isCollapsed && <span>Active Queue</span>}
+                  </div>
+                  {!isCollapsed && workerSubRoute === 'queue' && <span className="h-1.5 w-1.5 rounded-full bg-[#1F4FE0]" />}
+                </button>
+                <button
+                  onClick={() => onNavigateWorkerSubRoute?.('completed')}
+                  className={`w-full flex items-center ${isCollapsed ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-xs font-semibold ${workerSubRoute === 'completed' ? 'bg-[#F5F7FA] text-[#0F1B2A] border border-[#DDE3EA] shadow-2xs' : 'text-[#44546A] hover:bg-[#F5F7FA]/70 hover:text-[#0F1B2A]'}`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className={workerSubRoute === 'completed' ? 'text-[#1F4FE0]' : 'text-[#7A8999]'}><CheckCircle2 className="w-4 h-4" strokeWidth={1.75} /></span>
+                    {!isCollapsed && <span>Completed Jobs</span>}
+                  </div>
+                  {!isCollapsed && workerSubRoute === 'completed' && <span className="h-1.5 w-1.5 rounded-full bg-[#1F4FE0]" />}
+                </button>
+              </div>
             ) : (
               <div className="space-y-1">
                 {!isCollapsed && <div className="px-3 pt-2 pb-1 text-[11px] font-bold text-[#7A8999] uppercase tracking-wider">Authorized Portals</div>}
@@ -361,6 +376,22 @@ export const AppShell: React.FC<AppShellProps> = ({
                       </div>
                     )}
                   </div>
+                ) : user?.role === 'worker' ? (
+                  <div className="space-y-1">
+                    <div className="px-3 pt-2 pb-1 text-[11px] font-bold text-[#7A8999] uppercase tracking-wider">Field Crew</div>
+                    <button
+                      onClick={() => handleNavigate(() => onNavigateWorkerSubRoute?.('queue'))}
+                      className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-semibold ${workerSubRoute === 'queue' ? 'bg-[#F5F7FA] text-[#0F1B2A]' : 'text-[#44546A] hover:bg-[#F5F7FA] hover:text-[#0F1B2A]'}`}
+                    >
+                      <div className="flex items-center gap-2.5"><Wrench className="w-4 h-4 text-[#1F4FE0]" strokeWidth={1.75} /><span>Active Queue</span></div>
+                    </button>
+                    <button
+                      onClick={() => handleNavigate(() => onNavigateWorkerSubRoute?.('completed'))}
+                      className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-semibold ${workerSubRoute === 'completed' ? 'bg-[#F5F7FA] text-[#0F1B2A]' : 'text-[#44546A] hover:bg-[#F5F7FA] hover:text-[#0F1B2A]'}`}
+                    >
+                      <div className="flex items-center gap-2.5"><CheckCircle2 className="w-4 h-4 text-[#1F4FE0]" strokeWidth={1.75} /><span>Completed Jobs</span></div>
+                    </button>
+                  </div>
                 ) : (
                   <div className="space-y-1">
                     <div className="px-3 pt-2 pb-1 text-[11px] font-bold text-[#7A8999] uppercase tracking-wider">Authorized Portals</div>
@@ -428,13 +459,22 @@ export const AppShell: React.FC<AppShellProps> = ({
             </button>
           </>
         ) : user?.role === 'worker' ? (
-          <button
-            onClick={() => handleNavigate(() => onTabChange('worker'))}
-            className={`flex flex-col items-center ${activeTab === 'worker' ? 'text-[#1F4FE0]' : 'text-[#5B6B7C] hover:text-[#0F1B2A]'}`}
-          >
-            <Wrench className="w-5 h-5" strokeWidth={1.75} />
-            <span className="text-xs">Field Queue</span>
-          </button>
+          <>
+            <button
+              onClick={() => handleNavigate(() => onNavigateWorkerSubRoute?.('queue'))}
+              className={`flex flex-col items-center ${workerSubRoute === 'queue' ? 'text-[#1F4FE0]' : 'text-[#5B6B7C] hover:text-[#0F1B2A]'}`}
+            >
+              <Wrench className="w-5 h-5" strokeWidth={1.75} />
+              <span className="text-xs">Active Queue</span>
+            </button>
+            <button
+              onClick={() => handleNavigate(() => onNavigateWorkerSubRoute?.('completed'))}
+              className={`flex flex-col items-center ${workerSubRoute === 'completed' ? 'text-[#1F4FE0]' : 'text-[#5B6B7C] hover:text-[#0F1B2A]'}`}
+            >
+              <CheckCircle2 className="w-5 h-5" strokeWidth={1.75} />
+              <span className="text-xs">Completed</span>
+            </button>
+          </>
         ) : (
           <>
             <button onClick={() => handleNavigate(() => onNavigateSubRoute?.('report'))} className="flex flex-col items-center text-[#5B6B7C] hover:text-[#0F1B2A]">

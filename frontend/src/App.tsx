@@ -10,7 +10,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { MOCK_COMPLAINTS } from './data/mockComplaints';
-import { AppShell, type TabKey, type CitizenSubRoute } from './components/layout/AppShell';
+import { AppShell, type TabKey, type CitizenSubRoute, type WorkerSubRoute } from './components/layout/AppShell';
 import { HomeLanding, type PortalKey } from './pages/HomeLanding';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthModal } from './components/auth/AuthModal';
@@ -47,6 +47,8 @@ interface PortalViewProps {
   onAddComplaint: (newComplaint: CivicComplaint) => void;
   onUpdateComplaint: (updatedComplaint: CivicComplaint) => void;
   subRoute?: CitizenSubRoute;
+  workerSubRoute?: WorkerSubRoute;
+  forcedPortal?: TabKey;
 }
 
 const PortalView: React.FC<PortalViewProps> = ({
@@ -54,6 +56,8 @@ const PortalView: React.FC<PortalViewProps> = ({
   onAddComplaint,
   onUpdateComplaint,
   subRoute = 'report',
+  workerSubRoute = 'queue',
+  forcedPortal,
 }) => {
   const { portalId } = useParams<{ portalId: string }>();
   const navigate = useNavigate();
@@ -61,9 +65,9 @@ const PortalView: React.FC<PortalViewProps> = ({
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const validPortals: TabKey[] = ['authority', 'map', 'citizen', 'worker'];
-  const activeTab: TabKey = validPortals.includes(portalId as TabKey)
-    ? (portalId as TabKey)
-    : 'citizen';
+  const activeTab: TabKey =
+    forcedPortal ||
+    (validPortals.includes(portalId as TabKey) ? (portalId as TabKey) : 'citizen');
 
   const portalInfo = PORTAL_META[activeTab] || PORTAL_META.citizen;
 
@@ -266,6 +270,7 @@ const PortalView: React.FC<PortalViewProps> = ({
       complaints={complaints}
       activeTab={activeTab}
       subRoute={subRoute}
+      workerSubRoute={workerSubRoute}
       onTabChange={(tab: TabKey) => navigate(`/${tab}`)}
       onNavigateHome={() => navigate('/')}
       onNavigateSubRoute={(sub) => {
@@ -275,6 +280,13 @@ const PortalView: React.FC<PortalViewProps> = ({
           navigate('/citizen/submission');
         } else {
           navigate('/citizen');
+        }
+      }}
+      onNavigateWorkerSubRoute={(sub) => {
+        if (sub === 'completed') {
+          navigate('/worker/completed');
+        } else {
+          navigate('/worker');
         }
       }}
       onAddComplaint={onAddComplaint}
@@ -351,6 +363,32 @@ function App() {
                 onAddComplaint={handleAddComplaint}
                 onUpdateComplaint={handleUpdateComplaint}
                 subRoute="profile"
+              />
+            }
+          />
+
+          {/* Field Worker Sub-Routes */}
+          <Route
+            path="/worker"
+            element={
+              <PortalView
+                complaints={complaints}
+                onAddComplaint={handleAddComplaint}
+                onUpdateComplaint={handleUpdateComplaint}
+                forcedPortal="worker"
+                workerSubRoute="queue"
+              />
+            }
+          />
+          <Route
+            path="/worker/completed"
+            element={
+              <PortalView
+                complaints={complaints}
+                onAddComplaint={handleAddComplaint}
+                onUpdateComplaint={handleUpdateComplaint}
+                forcedPortal="worker"
+                workerSubRoute="completed"
               />
             }
           />
