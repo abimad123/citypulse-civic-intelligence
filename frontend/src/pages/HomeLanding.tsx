@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { CivicComplaint } from '../types/civic';
 import { CityDigitalTwin3D } from '../components/home/CityDigitalTwin3D';
@@ -62,6 +63,7 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
   onNavigate,
   onSelectPortal,
 }) => {
+  const navigate = useNavigate();
   const { user, logout, canAccessPortal } = useAuth();
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [pendingPortal, setPendingPortal] = useState<PortalKey | null>(null);
@@ -75,6 +77,16 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
     }
     if (onNavigate) onNavigate(portal);
     else if (onSelectPortal) onSelectPortal(portal);
+    else navigate(`/${portal}`);
+  };
+
+  const navigateToPath = (path: string, portal: PortalKey) => {
+    if (!user || !canAccessPortal(portal)) {
+      setPendingPortal(portal);
+      setAuthModalOpen(true);
+      return;
+    }
+    navigate(path);
   };
 
   const handleAuthSuccess = () => {
@@ -248,6 +260,157 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
     { label: 'Triage time', value: '< 1.4 s', note: 'Photo to priority' },
   ];
 
+  type NavItem = {
+    key: string;
+    label: string;
+    onClick: () => void;
+  };
+
+  type RoleConfig = {
+    navItems: NavItem[];
+    rightCtaLabel: string;
+    rightCtaAction: () => void;
+    heroPrimaryLabel: string;
+    heroPrimaryAction: () => void;
+    heroSecondaryLabel: string;
+    heroSecondaryAction: () => void;
+    visiblePortalKeys: PortalKey[];
+    footerLinks: { label: string; onClick: () => void }[];
+  };
+
+  const roleConfig: RoleConfig = (() => {
+    if (!user) {
+      return {
+        navItems: [
+          {
+            key: 'workspaces',
+            label: 'Workspaces',
+            onClick: () => document.getElementById('workspaces')?.scrollIntoView({ behavior: 'smooth' }),
+          },
+          {
+            key: 'pipeline',
+            label: 'Pipeline',
+            onClick: () => document.getElementById('pipeline')?.scrollIntoView({ behavior: 'smooth' }),
+          },
+          {
+            key: 'signin',
+            label: 'Sign in',
+            onClick: () => {
+              setPendingPortal(null);
+              setAuthModalOpen(true);
+            },
+          },
+        ],
+        rightCtaLabel: 'Report an issue',
+        rightCtaAction: () => {
+          setPendingPortal('citizen');
+          setAuthModalOpen(true);
+        },
+        heroPrimaryLabel: 'Report an issue',
+        heroPrimaryAction: () => navigateTo('citizen'),
+        heroSecondaryLabel: 'Open command center',
+        heroSecondaryAction: () => navigateTo('authority'),
+        visiblePortalKeys: ['citizen', 'authority', 'worker', 'map'],
+        footerLinks: [
+          { label: 'Citizen portal', onClick: () => navigateTo('citizen') },
+          { label: 'Command center', onClick: () => navigateTo('authority') },
+          { label: 'Field app', onClick: () => navigateTo('worker') },
+          { label: 'Hotspot map', onClick: () => navigateTo('map') },
+        ],
+      };
+    }
+
+    if (user.role === 'citizen') {
+      return {
+        navItems: [
+          { key: 'report', label: 'Report Issue', onClick: () => navigateTo('citizen') },
+          {
+            key: 'submissions',
+            label: 'My Submissions',
+            onClick: () => navigateToPath('/citizen/submission', 'citizen'),
+          },
+          {
+            key: 'profile',
+            label: 'My Profile',
+            onClick: () => navigateToPath('/citizen/profile', 'citizen'),
+          },
+          {
+            key: 'pipeline',
+            label: 'Pipeline',
+            onClick: () => document.getElementById('pipeline')?.scrollIntoView({ behavior: 'smooth' }),
+          },
+        ],
+        rightCtaLabel: 'Report issue',
+        rightCtaAction: () => navigateTo('citizen'),
+        heroPrimaryLabel: 'Report an issue',
+        heroPrimaryAction: () => navigateTo('citizen'),
+        heroSecondaryLabel: 'My submissions',
+        heroSecondaryAction: () => navigateToPath('/citizen/submission', 'citizen'),
+        visiblePortalKeys: ['citizen'],
+        footerLinks: [
+          { label: 'Report issue', onClick: () => navigateTo('citizen') },
+          { label: 'My submissions', onClick: () => navigateToPath('/citizen/submission', 'citizen') },
+          { label: 'My profile', onClick: () => navigateToPath('/citizen/profile', 'citizen') },
+        ],
+      };
+    }
+
+    if (user.role === 'authority') {
+      return {
+        navItems: [
+          { key: 'authority', label: 'Command Center', onClick: () => navigateTo('authority') },
+          { key: 'map', label: 'GIS Hotspot Map', onClick: () => navigateTo('map') },
+          {
+            key: 'pipeline',
+            label: 'Pipeline',
+            onClick: () => document.getElementById('pipeline')?.scrollIntoView({ behavior: 'smooth' }),
+          },
+        ],
+        rightCtaLabel: 'Open command center',
+        rightCtaAction: () => navigateTo('authority'),
+        heroPrimaryLabel: 'Open command center',
+        heroPrimaryAction: () => navigateTo('authority'),
+        heroSecondaryLabel: 'Open GIS hotspot map',
+        heroSecondaryAction: () => navigateTo('map'),
+        visiblePortalKeys: ['authority', 'map'],
+        footerLinks: [
+          { label: 'Command center', onClick: () => navigateTo('authority') },
+          { label: 'Hotspot map', onClick: () => navigateTo('map') },
+        ],
+      };
+    }
+
+    // worker
+    return {
+      navItems: [
+        { key: 'worker', label: 'Active Work Queue', onClick: () => navigateTo('worker') },
+        {
+          key: 'completed',
+          label: 'Completed Jobs',
+          onClick: () => navigateToPath('/worker/completed', 'worker'),
+        },
+        {
+          key: 'pipeline',
+          label: 'Pipeline',
+          onClick: () => document.getElementById('pipeline')?.scrollIntoView({ behavior: 'smooth' }),
+        },
+      ],
+      rightCtaLabel: 'Open field queue',
+      rightCtaAction: () => navigateTo('worker'),
+      heroPrimaryLabel: 'Open field queue',
+      heroPrimaryAction: () => navigateTo('worker'),
+      heroSecondaryLabel: 'Completed jobs',
+      heroSecondaryAction: () => navigateToPath('/worker/completed', 'worker'),
+      visiblePortalKeys: ['worker'],
+      footerLinks: [
+        { label: 'Active work queue', onClick: () => navigateTo('worker') },
+        { label: 'Completed jobs', onClick: () => navigateToPath('/worker/completed', 'worker') },
+      ],
+    };
+  })();
+
+  const visiblePortals = portals.filter((p) => roleConfig.visiblePortalKeys.includes(p.key));
+
   const focus =
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4FE0]';
 
@@ -280,26 +443,14 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
             aria-label="Portals & navigation"
             onMouseLeave={() => setHoveredNav(null)}
           >
-            {([
-              { key: 'citizen', label: 'Citizen', type: 'portal' as const },
-              { key: 'authority', label: 'Authority', type: 'portal' as const },
-              { key: 'map', label: 'GIS map', type: 'portal' as const },
-              { key: 'worker', label: 'Field crew', type: 'portal' as const },
-              { key: 'pipeline', label: 'Pipeline', type: 'section' as const },
-            ]).map((item) => {
+            {roleConfig.navItems.map((item) => {
               const isHovered = hoveredNav === item.key;
               return (
                 <button
                   key={item.key}
                   onMouseEnter={() => setHoveredNav(item.key)}
-                  onClick={() => {
-                    if (item.type === 'portal') {
-                      navigateTo(item.key as PortalKey);
-                    } else if (item.type === 'section') {
-                      document.getElementById('pipeline')?.scrollIntoView({ behavior: 'smooth' });
-                    }
-                  }}
-                  className={`relative rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${focus} ${isHovered ? 'text-white' : 'text-[#44546A]'
+                  onClick={item.onClick}
+                  className={`relative rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${focus} ${isHovered ? 'text-white' : 'text-[#44546A]'
                     }`}
                 >
                   {isHovered && (
@@ -317,10 +468,7 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
 
           {/* Right Status & Primary Action Group */}
           <div className="hidden md:flex items-center gap-3">
-            <div className="flex items-center gap-2 rounded-full border border-[#E3E8EE] bg-[#F5F7FA] px-3 py-1 text-xs font-medium text-[#44546A]">
-              <span className="h-2 w-2 rounded-full bg-[#1E9E6A] animate-pulse" />
-              <span>Operational</span>
-            </div>
+
 
             {user ? (
               <div className="flex items-center gap-2 pl-1">
@@ -330,28 +478,28 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
                 </span>
                 <button
                   onClick={logout}
-                  className="text-xs text-[#5B6B7C] hover:text-red-600 font-medium px-1.5 py-0.5 transition-colors cursor-pointer"
+                  className={`rounded-lg border border-[#CBD3DD] bg-white px-3 py-1.5 text-xs font-semibold text-[#C23B22] hover:bg-red-50 hover:border-[#C23B22]/40 transition-colors cursor-pointer ${focus}`}
                 >
                   Sign out
                 </button>
               </div>
             ) : (
-              <button
-                onClick={() => {
-                  setPendingPortal(null);
-                  setAuthModalOpen(true);
-                }}
-                className={`rounded-lg border border-[#CBD3DD] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F1B2A] transition-colors hover:bg-[#F5F7FA] cursor-pointer ${focus}`}
-              >
-                Sign in
-              </button>
+            <button
+              onClick={() => {
+                setPendingPortal(null);
+                setAuthModalOpen(true);
+              }}
+              className={`rounded-lg border border-[#0F1B2A]/25 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0F1B2A] hover:border-[#0F1B2A] hover:bg-[#F5F7FA] transition-colors cursor-pointer ${focus}`}
+            >
+              Sign in
+            </button>
             )}
 
             <button
-              onClick={() => navigateTo('citizen')}
-              className={`group inline-flex items-center gap-1.5 rounded-lg bg-[#1F4FE0] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1840B8] active:bg-[#14338F] ${focus}`}
+              onClick={roleConfig.rightCtaAction}
+              className={`group inline-flex items-center gap-1.5 rounded-lg bg-[#1F4FE0] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1840B8] active:bg-[#14338F] cursor-pointer ${focus}`}
             >
-              <span>Report issue</span>
+              <span>{roleConfig.rightCtaLabel}</span>
               <span className="transition-transform duration-150 group-hover:translate-x-0.5">
                 <Chevron />
               </span>
@@ -414,7 +562,7 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
             >
               <div className="p-4 space-y-3">
                 <div className="divide-y divide-[#E3E8EE] rounded-xl border border-[#E3E8EE] bg-[#F5F7FA] overflow-hidden">
-                  {portals.map((p) => (
+                  {visiblePortals.map((p) => (
                     <button
                       key={p.key}
                       onClick={() => {
@@ -445,16 +593,41 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
                   <span className="cp-mono font-medium">{totalReports} reports</span>
                 </div>
 
-                <button
-                  onClick={() => {
-                    setMobileOpen(false);
-                    navigateTo('citizen');
-                  }}
-                  className={`w-full flex items-center justify-center gap-2 rounded-lg bg-[#1F4FE0] py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1840B8] active:bg-[#14338F] ${focus}`}
-                >
-                  <span>Report an issue</span>
-                  <Chevron />
-                </button>
+                <div className="flex flex-col gap-2">
+                  <button
+                    onClick={() => {
+                      setMobileOpen(false);
+                      roleConfig.rightCtaAction();
+                    }}
+                    className={`w-full flex items-center justify-center gap-2 rounded-lg bg-[#1F4FE0] py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1840B8] active:bg-[#14338F] cursor-pointer ${focus}`}
+                  >
+                    <span>{roleConfig.rightCtaLabel}</span>
+                    <Chevron />
+                  </button>
+
+                  {user ? (
+                    <button
+                      onClick={() => {
+                        setMobileOpen(false);
+                        logout();
+                      }}
+                      className={`w-full flex items-center justify-center rounded-lg border border-[#CBD3DD] bg-white py-2.5 text-sm font-semibold text-[#C23B22] hover:bg-red-50 hover:border-[#C23B22]/40 transition-colors cursor-pointer ${focus}`}
+                    >
+                      Sign out ({user.name})
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        setMobileOpen(false);
+                        setPendingPortal(null);
+                        setAuthModalOpen(true);
+                      }}
+                      className={`w-full flex items-center justify-center rounded-lg border border-[#0F1B2A]/25 bg-white py-2.5 text-sm font-semibold text-[#0F1B2A] hover:border-[#0F1B2A] hover:bg-[#F5F7FA] transition-colors cursor-pointer ${focus}`}
+                    >
+                      Sign in
+                    </button>
+                  )}
+                </div>
               </div>
             </motion.div>
           )}
@@ -480,19 +653,19 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <button
-                onClick={() => navigateTo('citizen')}
-                className={`group inline-flex items-center gap-2 rounded-lg bg-[#1F4FE0] px-5 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#1840B8] active:bg-[#14338F] ${focus}`}
+                onClick={roleConfig.heroPrimaryAction}
+                className={`group inline-flex items-center gap-2 rounded-lg bg-[#1F4FE0] px-5 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#1840B8] active:bg-[#14338F] cursor-pointer ${focus}`}
               >
-                Report an issue
+                {roleConfig.heroPrimaryLabel}
                 <span className="transition-transform group-hover:translate-x-0.5">
                   <Chevron />
                 </span>
               </button>
               <button
-                onClick={() => navigateTo('authority')}
-                className={`inline-flex items-center rounded-lg border border-[#CBD3DD] bg-white px-5 py-3 text-[15px] font-semibold text-[#0F1B2A] transition-colors hover:border-[#0F1B2A] hover:bg-[#F7F9FB] ${focus}`}
+                onClick={roleConfig.heroSecondaryAction}
+                className={`inline-flex items-center rounded-lg border border-[#CBD3DD] bg-white px-5 py-3 text-[15px] font-semibold text-[#0F1B2A] transition-colors hover:border-[#0F1B2A] hover:bg-[#F7F9FB] cursor-pointer ${focus}`}
               >
-                Open command center
+                {roleConfig.heroSecondaryLabel}
               </button>
             </div>
 
@@ -545,19 +718,59 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
           </div>
 
           <div className="mt-10 divide-y divide-[#DDE3EA] overflow-hidden rounded-xl border border-[#DDE3EA] bg-white">
-            {portals.map((p) => (
-              <button
+            {visiblePortals.map((p) => (
+              <div
                 key={p.key}
                 onClick={() => navigateTo(p.key)}
-                className={`group grid w-full gap-6 px-6 py-7 text-left transition-colors hover:bg-[#F9FAFC] md:grid-cols-12 md:items-start ${focus}`}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    navigateTo(p.key);
+                  }
+                }}
+                className={`group grid w-full gap-6 px-6 py-7 text-left transition-colors hover:bg-[#F9FAFC] md:grid-cols-12 md:items-start cursor-pointer ${focus}`}
               >
                 <div className="flex items-start gap-4 md:col-span-4">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#EAF0FF] text-[#1F4FE0]">
                     {p.icon}
                   </span>
                   <div>
-                    <h3 className="text-lg font-semibold tracking-tight">{p.title}</h3>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-lg font-semibold tracking-tight">{p.title}</h3>
+                      {user?.role === 'citizen' && p.key === 'citizen' && (
+                        <span className="cp-mono text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#EAF0FF] text-[#1F4FE0]">
+                          Active
+                        </span>
+                      )}
+                    </div>
                     <p className="mt-0.5 text-sm text-[#5B6B7C]">{p.audience}</p>
+                    {user?.role === 'citizen' && p.key === 'citizen' && (
+                      <div className="mt-3 flex flex-wrap gap-2" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => navigateTo('citizen')}
+                          className="rounded-md bg-[#1F4FE0] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#1840B8] cursor-pointer"
+                        >
+                          Report Incident
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => navigateToPath('/citizen/submission', 'citizen')}
+                          className="rounded-md border border-[#CBD3DD] bg-white px-2.5 py-1 text-xs font-semibold text-[#0F1B2A] hover:bg-[#F5F7FA] cursor-pointer"
+                        >
+                          Track Submissions
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => navigateToPath('/citizen/profile', 'citizen')}
+                          className="rounded-md border border-[#CBD3DD] bg-white px-2.5 py-1 text-xs font-semibold text-[#0F1B2A] hover:bg-[#F5F7FA] cursor-pointer"
+                        >
+                          Profile
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -581,7 +794,7 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
                     </span>
                   </span>
                 </div>
-              </button>
+              </div>
             ))}
           </div>
         </div>
@@ -687,19 +900,19 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <button
-              onClick={() => navigateTo('citizen')}
-              className={`group inline-flex items-center gap-2 rounded-lg bg-[#1F4FE0] px-5 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#1840B8] active:bg-[#14338F] ${focus}`}
+              onClick={roleConfig.heroPrimaryAction}
+              className={`group inline-flex items-center gap-2 rounded-lg bg-[#1F4FE0] px-5 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#1840B8] active:bg-[#14338F] cursor-pointer ${focus}`}
             >
-              Report an issue
+              {roleConfig.heroPrimaryLabel}
               <span className="transition-transform group-hover:translate-x-0.5">
                 <Chevron />
               </span>
             </button>
             <button
-              onClick={() => navigateTo('authority')}
-              className={`inline-flex items-center rounded-lg border border-[#CBD3DD] bg-white px-5 py-3 text-[15px] font-semibold text-[#0F1B2A] transition-colors hover:border-[#0F1B2A] hover:bg-[#F7F9FB] ${focus}`}
+              onClick={roleConfig.heroSecondaryAction}
+              className={`inline-flex items-center rounded-lg border border-[#CBD3DD] bg-white px-5 py-3 text-[15px] font-semibold text-[#0F1B2A] transition-colors hover:border-[#0F1B2A] hover:bg-[#F7F9FB] cursor-pointer ${focus}`}
             >
-              Open command center
+              {roleConfig.heroSecondaryLabel}
             </button>
           </div>
         </div>
@@ -727,38 +940,16 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
             <div className="md:col-span-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#0F1B2A]">Workspaces</h3>
               <ul className="mt-4 space-y-2.5 text-sm">
-                <li>
-                  <button
-                    onClick={() => navigateTo('citizen')}
-                    className={`text-sm text-[#44546A] hover:text-[#0F1B2A] transition-colors text-left ${focus}`}
-                  >
-                    Citizen portal
-                  </button>
-                </li>
-                <li>
-                  <button
-                    onClick={() => navigateTo('authority')}
-                    className={`text-sm text-[#44546A] hover:text-[#0F1B2A] transition-colors text-left ${focus}`}
-                  >
-                    Command center
-                  </button>
-                </li>
-                <li>
-                  <button
-                    onClick={() => navigateTo('worker')}
-                    className={`text-sm text-[#44546A] hover:text-[#0F1B2A] transition-colors text-left ${focus}`}
-                  >
-                    Field app
-                  </button>
-                </li>
-                <li>
-                  <button
-                    onClick={() => navigateTo('map')}
-                    className={`text-sm text-[#44546A] hover:text-[#0F1B2A] transition-colors text-left ${focus}`}
-                  >
-                    Hotspot map
-                  </button>
-                </li>
+                {roleConfig.footerLinks.map((link) => (
+                  <li key={link.label}>
+                    <button
+                      onClick={link.onClick}
+                      className={`text-sm text-[#44546A] hover:text-[#0F1B2A] transition-colors text-left cursor-pointer ${focus}`}
+                    >
+                      {link.label}
+                    </button>
+                  </li>
+                ))}
               </ul>
             </div>
 
