@@ -45,10 +45,16 @@ const PORTAL_META: Record<TabKey, { name: string; requiredRole: string; descript
 interface PortalViewProps {
   complaints: CivicComplaint[];
   onAddComplaint: (newComplaint: CivicComplaint) => void;
+  onUpdateComplaint: (updatedComplaint: CivicComplaint) => void;
   subRoute?: CitizenSubRoute;
 }
 
-const PortalView: React.FC<PortalViewProps> = ({ complaints, onAddComplaint, subRoute = 'report' }) => {
+const PortalView: React.FC<PortalViewProps> = ({
+  complaints,
+  onAddComplaint,
+  onUpdateComplaint,
+  subRoute = 'report',
+}) => {
   const { portalId } = useParams<{ portalId: string }>();
   const navigate = useNavigate();
   const { user, canAccessPortal, loginAsDemo } = useAuth();
@@ -272,6 +278,7 @@ const PortalView: React.FC<PortalViewProps> = ({ complaints, onAddComplaint, sub
         }
       }}
       onAddComplaint={onAddComplaint}
+      onUpdateComplaint={onUpdateComplaint}
     />
   );
 };
@@ -300,6 +307,12 @@ function App() {
     setComplaints((prev) => [newComplaint, ...prev]);
   };
 
+  const handleUpdateComplaint = (updatedComplaint: CivicComplaint) => {
+    setComplaints((prev) =>
+      prev.map((c) => (c.id === updatedComplaint.id ? updatedComplaint : c))
+    );
+  };
+
   return (
     <AuthProvider>
       <BrowserRouter>
@@ -314,6 +327,7 @@ function App() {
               <PortalView
                 complaints={complaints}
                 onAddComplaint={handleAddComplaint}
+                onUpdateComplaint={handleUpdateComplaint}
                 subRoute="report"
               />
             }
@@ -324,6 +338,7 @@ function App() {
               <PortalView
                 complaints={complaints}
                 onAddComplaint={handleAddComplaint}
+                onUpdateComplaint={handleUpdateComplaint}
                 subRoute="submission"
               />
             }
@@ -334,6 +349,7 @@ function App() {
               <PortalView
                 complaints={complaints}
                 onAddComplaint={handleAddComplaint}
+                onUpdateComplaint={handleUpdateComplaint}
                 subRoute="profile"
               />
             }
@@ -346,6 +362,7 @@ function App() {
               <PortalView
                 complaints={complaints}
                 onAddComplaint={handleAddComplaint}
+                onUpdateComplaint={handleUpdateComplaint}
               />
             }
           />

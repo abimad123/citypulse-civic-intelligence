@@ -18,6 +18,7 @@ import type { CivicComplaint } from '../../types/civic';
 import { useAuth } from '../../context/AuthContext';
 import { CitizenPortal } from '../../pages/CitizenPortal';
 import { CitizenProfile } from '../../pages/CitizenProfile';
+import { AuthorityDashboard } from '../../pages/AuthorityDashboard';
 
 export type TabKey = 'authority' | 'map' | 'citizen' | 'worker';
 export type CitizenSubRoute = 'report' | 'submission' | 'profile';
@@ -30,6 +31,7 @@ interface AppShellProps {
   onNavigateHome: () => void;
   onNavigateSubRoute?: (subRoute: CitizenSubRoute) => void;
   onAddComplaint?: (newComplaint: CivicComplaint) => void;
+  onUpdateComplaint?: (updatedComplaint: CivicComplaint) => void;
 }
 
 export const AppShell: React.FC<AppShellProps> = ({
@@ -40,9 +42,11 @@ export const AppShell: React.FC<AppShellProps> = ({
   onNavigateHome,
   onNavigateSubRoute,
   onAddComplaint,
+  onUpdateComplaint,
 }) => {
   const { user, logout, canAccessPortal } = useAuth();
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [selectedComplaintId, setSelectedComplaintId] = useState<string | null>(null);
   const complaintCount = complaints.length;
 
   const allTabs: { key: TabKey; label: string; icon: React.ReactNode }[] = [
@@ -52,7 +56,12 @@ export const AppShell: React.FC<AppShellProps> = ({
     { key: 'worker', label: 'Field Worker App', icon: <Wrench className="w-4 h-4" strokeWidth={1.75} /> },
   ];
 
-  const visibleTabs = allTabs.filter((tab) => canAccessPortal(tab.key));
+  const visibleTabs = allTabs.filter((tab) => {
+    if (user?.role === 'authority') {
+      return tab.key === 'authority' || tab.key === 'map';
+    }
+    return canAccessPortal(tab.key);
+  });
   const isCitizenMode = activeTab === 'citizen';
 
   const renderContent = () => {
@@ -72,31 +81,14 @@ export const AppShell: React.FC<AppShellProps> = ({
         );
       case 'authority':
         return (
-          <div className="rounded-xl border border-[#DDE3EA] bg-white p-6 shadow-xs">
-            <div className="flex items-center justify-between pb-4 border-b border-[#E3E8EE]">
-              <div>
-                <h2 className="text-xl font-bold text-[#0F1B2A]">Authority Command Center</h2>
-                <p className="text-sm text-[#5B6B7C]">Human-In-The-Loop AI triage & SLA oversight</p>
-              </div>
-              <span className="font-mono text-xs px-3 py-1 bg-[#F5F7FA] text-[#0F1B2A] rounded-md border border-[#E3E8EE] tabular-nums font-semibold">
-                Total: {complaintCount} Complaints
-              </span>
-            </div>
-            <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="p-4 rounded-lg bg-[#F5F7FA] border border-[#E3E8EE]">
-                <p className="text-xs text-[#5B6B7C] font-semibold uppercase tracking-wider">Active Wards</p>
-                <p className="text-2xl font-bold text-[#0F1B2A] mt-1">6 Wards</p>
-              </div>
-              <div className="p-4 rounded-lg bg-amber-50/60 border border-amber-200">
-                <p className="text-xs text-amber-800 font-semibold uppercase tracking-wider">Pending Review</p>
-                <p className="text-2xl font-bold font-mono text-amber-900 mt-1 tabular-nums">{complaintCount}</p>
-              </div>
-              <div className="p-4 rounded-lg bg-emerald-50/60 border border-emerald-200">
-                <p className="text-xs text-emerald-800 font-semibold uppercase tracking-wider">SLA Compliance</p>
-                <p className="text-2xl font-bold font-mono text-emerald-900 mt-1 tabular-nums">98.4%</p>
-              </div>
-            </div>
-          </div>
+          <AuthorityDashboard
+            complaints={complaints}
+            onUpdateComplaint={(updated) => onUpdateComplaint?.(updated)}
+            officerName={user?.name}
+            officerBadgeId={user?.badgeId}
+            selectedComplaintId={selectedComplaintId}
+            onSelectComplaint={setSelectedComplaintId}
+          />
         );
       case 'map':
         return (
@@ -407,17 +399,58 @@ export const AppShell: React.FC<AppShellProps> = ({
         )}
 
         {/* Content */}
-        <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 sm:p-6 md:p-8">
-          <div className="max-w-6xl mx-auto space-y-6">{renderContent()}</div>
+        <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 sm:p-6 md:p-8 pb-20 md:pb-8">
+          <div className="max-w-7xl mx-auto space-y-6">{renderContent()}</div>
         </main>
       </div>
 
       {/* Mobile bottom tab bar */}
       <nav className="md:hidden fixed inset-x-0 bottom-0 z-40 h-14 bg-white/95 backdrop-blur border-t border-[#E3E8EE] flex justify-around items-center">
-        <button onClick={onNavigateHome} className="flex flex-col items-center text-[#5B6B7C] hover:text-[#0F1B2A]"><ArrowLeft className="w-5 h-5" strokeWidth={1.75} /><span className="text-xs">Home</span></button>
-        <button onClick={() => handleNavigate(() => onNavigateSubRoute?.('report'))} className="flex flex-col items-center text-[#5B6B7C] hover:text-[#0F1B2A]"><PlusCircle className="w-5 h-5" strokeWidth={1.75} /><span className="text-xs">Report</span></button>
-        <button onClick={() => handleNavigate(() => onNavigateSubRoute?.('submission'))} className="flex flex-col items-center text-[#5B6B7C] hover:text-[#0F1B2A]"><FileCheck2 className="w-5 h-5" strokeWidth={1.75} /><span className="text-xs">Submissions</span></button>
-        <button onClick={() => handleNavigate(() => onNavigateSubRoute?.('profile'))} className="flex flex-col items-center text-[#5B6B7C] hover:text-[#0F1B2A]"><UserCog className="w-5 h-5" strokeWidth={1.75} /><span className="text-xs">Profile</span></button>
+        <button onClick={onNavigateHome} className="flex flex-col items-center text-[#5B6B7C] hover:text-[#0F1B2A]">
+          <ArrowLeft className="w-5 h-5" strokeWidth={1.75} />
+          <span className="text-xs">Home</span>
+        </button>
+        {user?.role === 'authority' ? (
+          <>
+            <button
+              onClick={() => handleNavigate(() => onTabChange('authority'))}
+              className={`flex flex-col items-center ${activeTab === 'authority' ? 'text-[#1F4FE0]' : 'text-[#5B6B7C] hover:text-[#0F1B2A]'}`}
+            >
+              <ShieldCheck className="w-5 h-5" strokeWidth={1.75} />
+              <span className="text-xs">Authority</span>
+            </button>
+            <button
+              onClick={() => handleNavigate(() => onTabChange('map'))}
+              className={`flex flex-col items-center ${activeTab === 'map' ? 'text-[#1F4FE0]' : 'text-[#5B6B7C] hover:text-[#0F1B2A]'}`}
+            >
+              <MapPin className="w-5 h-5" strokeWidth={1.75} />
+              <span className="text-xs">Hotspot Map</span>
+            </button>
+          </>
+        ) : user?.role === 'worker' ? (
+          <button
+            onClick={() => handleNavigate(() => onTabChange('worker'))}
+            className={`flex flex-col items-center ${activeTab === 'worker' ? 'text-[#1F4FE0]' : 'text-[#5B6B7C] hover:text-[#0F1B2A]'}`}
+          >
+            <Wrench className="w-5 h-5" strokeWidth={1.75} />
+            <span className="text-xs">Field Queue</span>
+          </button>
+        ) : (
+          <>
+            <button onClick={() => handleNavigate(() => onNavigateSubRoute?.('report'))} className="flex flex-col items-center text-[#5B6B7C] hover:text-[#0F1B2A]">
+              <PlusCircle className="w-5 h-5" strokeWidth={1.75} />
+              <span className="text-xs">Report</span>
+            </button>
+            <button onClick={() => handleNavigate(() => onNavigateSubRoute?.('submission'))} className="flex flex-col items-center text-[#5B6B7C] hover:text-[#0F1B2A]">
+              <FileCheck2 className="w-5 h-5" strokeWidth={1.75} />
+              <span className="text-xs">Submissions</span>
+            </button>
+            <button onClick={() => handleNavigate(() => onNavigateSubRoute?.('profile'))} className="flex flex-col items-center text-[#5B6B7C] hover:text-[#0F1B2A]">
+              <UserCog className="w-5 h-5" strokeWidth={1.75} />
+              <span className="text-xs">Profile</span>
+            </button>
+          </>
+        )}
       </nav>
     </div>
   );
