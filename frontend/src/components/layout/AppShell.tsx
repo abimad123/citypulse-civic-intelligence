@@ -14,28 +14,33 @@ import {
   FileCheck2,
   UserCog,
   CheckCircle2,
+  UserCheck,
 } from 'lucide-react';
 import type { CivicComplaint } from '../../types/civic';
 import { useAuth } from '../../context/AuthContext';
 import { CitizenPortal } from '../../pages/CitizenPortal';
 import { CitizenProfile } from '../../pages/CitizenProfile';
 import { AuthorityDashboard } from '../../pages/AuthorityDashboard';
+import { AuthorityProfile } from '../../pages/AuthorityProfile';
 import { FieldWorkerPortal } from '../../pages/FieldWorkerPortal';
 import { GisHotspotMap } from '../../pages/GisHotspotMap';
 
 export type TabKey = 'authority' | 'map' | 'citizen' | 'worker';
 export type CitizenSubRoute = 'report' | 'submission' | 'profile';
 export type WorkerSubRoute = 'queue' | 'completed';
+export type AuthoritySubRoute = 'dashboard' | 'profile';
 
 interface AppShellProps {
   complaints: CivicComplaint[];
   activeTab: TabKey;
   subRoute?: CitizenSubRoute;
   workerSubRoute?: WorkerSubRoute;
+  authoritySubRoute?: AuthoritySubRoute;
   onTabChange: (tab: TabKey) => void;
   onNavigateHome: () => void;
   onNavigateSubRoute?: (subRoute: CitizenSubRoute) => void;
   onNavigateWorkerSubRoute?: (subRoute: WorkerSubRoute) => void;
+  onNavigateAuthoritySubRoute?: (subRoute: AuthoritySubRoute) => void;
   onAddComplaint?: (newComplaint: CivicComplaint) => void;
   onUpdateComplaint?: (updatedComplaint: CivicComplaint) => void;
 }
@@ -45,10 +50,12 @@ export const AppShell: React.FC<AppShellProps> = ({
   activeTab,
   subRoute = 'report',
   workerSubRoute = 'queue',
+  authoritySubRoute = 'dashboard',
   onTabChange,
   onNavigateHome,
   onNavigateSubRoute,
   onNavigateWorkerSubRoute,
+  onNavigateAuthoritySubRoute,
   onAddComplaint,
   onUpdateComplaint,
 }) => {
@@ -89,6 +96,9 @@ export const AppShell: React.FC<AppShellProps> = ({
           />
         );
       case 'authority':
+        if (authoritySubRoute === 'profile') {
+          return <AuthorityProfile complaints={complaints} />;
+        }
         return (
           <AuthorityDashboard
             complaints={complaints}
@@ -291,7 +301,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               <div className="space-y-1">
                 {!isCollapsed && <div className="px-3 pt-2 pb-1 text-[11px] font-bold text-[#7A8999] uppercase tracking-wider">Authorized Portals</div>}
                 {visibleTabs.map((tab) => {
-                  const isActive = activeTab === tab.key;
+                  const isActive = activeTab === tab.key && !(tab.key === 'authority' && authoritySubRoute === 'profile');
                   return (
                     <button key={tab.key} onClick={() => onTabChange(tab.key)} className={`w-full flex items-center ${isCollapsed ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-xs font-semibold ${isActive ? 'bg-[#F5F7FA] text-[#0F1B2A] border border-[#DDE3EA] shadow-2xs' : 'text-[#44546A] hover:bg-[#F5F7FA]/70 hover:text-[#0F1B2A]'}`}>
                       <div className="flex items-center gap-2.5">
@@ -302,6 +312,20 @@ export const AppShell: React.FC<AppShellProps> = ({
                     </button>
                   );
                 })}
+                {user?.role === 'authority' && (
+                  <button
+                    onClick={() => onNavigateAuthoritySubRoute?.('profile')}
+                    className={`w-full flex items-center ${isCollapsed ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-xs font-semibold ${activeTab === 'authority' && authoritySubRoute === 'profile' ? 'bg-[#F5F7FA] text-[#0F1B2A] border border-[#DDE3EA] shadow-2xs' : 'text-[#44546A] hover:bg-[#F5F7FA]/70 hover:text-[#0F1B2A]'}`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className={activeTab === 'authority' && authoritySubRoute === 'profile' ? 'text-[#1F4FE0]' : 'text-[#7A8999]'}>
+                        <UserCheck className="w-4 h-4" strokeWidth={1.75} />
+                      </span>
+                      {!isCollapsed && <span>Officer Profile</span>}
+                    </div>
+                    {!isCollapsed && activeTab === 'authority' && authoritySubRoute === 'profile' && <span className="h-1.5 w-1.5 rounded-full bg-[#1F4FE0]" />}
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -385,13 +409,24 @@ export const AppShell: React.FC<AppShellProps> = ({
                   <div className="space-y-1">
                     <div className="px-3 pt-2 pb-1 text-[11px] font-bold text-[#7A8999] uppercase tracking-wider">Authorized Portals</div>
                     {visibleTabs.map((tab) => {
-                      const isActive = activeTab === tab.key;
+                      const isActive = activeTab === tab.key && !(tab.key === 'authority' && authoritySubRoute === 'profile');
                       return (
                         <button key={tab.key} onClick={() => handleNavigate(() => onTabChange(tab.key))} className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-semibold ${isActive ? 'bg-[#F5F7FA] text-[#0F1B2A]' : 'text-[#44546A] hover:bg-[#F5F7FA] hover:text-[#0F1B2A]'}`}>
                           <div className="flex items-center gap-2.5">{tab.icon}<span>{tab.label}</span></div>
                         </button>
                       );
                     })}
+                    {user?.role === 'authority' && (
+                      <button
+                        onClick={() => handleNavigate(() => onNavigateAuthoritySubRoute?.('profile'))}
+                        className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-semibold ${activeTab === 'authority' && authoritySubRoute === 'profile' ? 'bg-[#F5F7FA] text-[#0F1B2A]' : 'text-[#44546A] hover:bg-[#F5F7FA] hover:text-[#0F1B2A]'}`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <UserCheck className="w-4 h-4" strokeWidth={1.75} />
+                          <span>Officer Profile</span>
+                        </div>
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -434,7 +469,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <>
             <button
               onClick={() => handleNavigate(() => onTabChange('authority'))}
-              className={`flex flex-col items-center ${activeTab === 'authority' ? 'text-[#1F4FE0]' : 'text-[#5B6B7C] hover:text-[#0F1B2A]'}`}
+              className={`flex flex-col items-center ${activeTab === 'authority' && authoritySubRoute !== 'profile' ? 'text-[#1F4FE0]' : 'text-[#5B6B7C] hover:text-[#0F1B2A]'}`}
             >
               <ShieldCheck className="w-5 h-5" strokeWidth={1.75} />
               <span className="text-xs">Authority</span>
@@ -445,6 +480,13 @@ export const AppShell: React.FC<AppShellProps> = ({
             >
               <MapPin className="w-5 h-5" strokeWidth={1.75} />
               <span className="text-xs">Hotspot Map</span>
+            </button>
+            <button
+              onClick={() => handleNavigate(() => onNavigateAuthoritySubRoute?.('profile'))}
+              className={`flex flex-col items-center ${activeTab === 'authority' && authoritySubRoute === 'profile' ? 'text-[#1F4FE0]' : 'text-[#5B6B7C] hover:text-[#0F1B2A]'}`}
+            >
+              <UserCheck className="w-5 h-5" strokeWidth={1.75} />
+              <span className="text-xs">Profile</span>
             </button>
           </>
         ) : user?.role === 'worker' ? (
