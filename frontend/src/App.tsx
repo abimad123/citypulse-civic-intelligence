@@ -271,7 +271,7 @@ const PortalView: React.FC<PortalViewProps> = ({
       activeTab={activeTab}
       subRoute={subRoute}
       workerSubRoute={workerSubRoute}
-      onTabChange={(tab: TabKey) => navigate(`/${tab}`)}
+      onTabChange={(tab: TabKey) => navigate(tab === 'map' ? '/authority/map' : `/${tab}`)}
       onNavigateHome={() => navigate('/')}
       onNavigateSubRoute={(sub) => {
         if (sub === 'profile') {
@@ -306,8 +306,8 @@ const HomeView: React.FC<HomeViewProps> = ({ complaints }) => {
   return (
     <HomeLanding
       complaints={complaints}
-      onNavigate={(portal: PortalKey) => navigate(`/${portal}`)}
-      onSelectPortal={(portal: PortalKey) => navigate(`/${portal}`)}
+      onNavigate={(portal: PortalKey) => navigate(portal === 'map' ? '/authority/map' : `/${portal}`)}
+      onSelectPortal={(portal: PortalKey) => navigate(portal === 'map' ? '/authority/map' : `/${portal}`)}
     />
   );
 };
@@ -392,6 +392,20 @@ function App() {
               />
             }
           />
+
+          {/* Authority GIS Hotspot Map & Legacy /map Redirect */}
+          <Route
+            path="/authority/map"
+            element={
+              <PortalView
+                complaints={complaints}
+                onAddComplaint={handleAddComplaint}
+                onUpdateComplaint={handleUpdateComplaint}
+                forcedPortal="map"
+              />
+            }
+          />
+          <Route path="/map" element={<Navigate to="/authority/map" replace />} />
 
           {/* Municipal Workspaces (Guarded by RBAC) */}
           <Route

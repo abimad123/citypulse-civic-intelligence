@@ -77,7 +77,7 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
     }
     if (onNavigate) onNavigate(portal);
     else if (onSelectPortal) onSelectPortal(portal);
-    else navigate(`/${portal}`);
+    else navigate(portal === 'map' ? '/authority/map' : `/${portal}`);
   };
 
   const navigateToPath = (path: string, portal: PortalKey) => {
