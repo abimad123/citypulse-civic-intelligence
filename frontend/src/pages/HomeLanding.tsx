@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import type { CivicComplaint } from '../types/civic';
-import { CityDigitalTwin3D } from '../components/home/CityDigitalTwin3D';
 import { useAuth } from '../context/AuthContext';
 import { AuthModal } from '../components/auth/AuthModal';
 import { CityPulseLogo } from '../components/common/CityPulseLogo';
+import { Construction, Droplets, Lightbulb, Trash2, Waves } from 'lucide-react';
+import { RepairScene, ReportScene, ReviewScene } from '../components/home/CivicJourneyScenes';
+import { IndiaCivicNetwork3D } from '../components/landing/IndiaCivicNetwork3D';
+import './homeLanding.css';
 
 export type PortalKey = 'authority' | 'map' | 'citizen' | 'worker';
 
@@ -60,7 +63,6 @@ const FONT_CSS = `
 `;
 
 export const HomeLanding: React.FC<HomeLandingProps> = ({
-  complaints,
   onNavigate,
   onSelectPortal,
 }) => {
@@ -99,11 +101,6 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
     }
   };
 
-  const totalReports = complaints.length;
-  const criticalP1Count = complaints.filter(
-    (c) => c.priority === 'P1 Critical' || c.priority.startsWith('P1')
-  ).length;
-
   const [activeStage, setActiveStage] = useState<number>(0);
   const [isScrolled, setIsScrolled] = useState<boolean>(false);
   const [hoveredNav, setHoveredNav] = useState<string | null>(null);
@@ -134,9 +131,9 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
         description:
           'Report an issue with a photo and a voice note or a few words. Track it from submission to repair.',
         points: [
-          'Speak or type in English, Hindi, Punjabi or Hinglish',
-          'Defects are outlined on your photo instantly',
-          'Follow every status change on your ticket',
+          'Share an issue in a language that feels natural',
+          'Add a photo, a voice note, and a location',
+          'Follow each step as the report moves forward',
         ],
         action: 'Report an issue',
         icon: <IconCitizen />,
@@ -148,9 +145,9 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
         description:
           'Review what the AI triaged, confirm or override it, and watch for tickets about to breach their deadline.',
         points: [
-          'Image and text confidence shown side by side',
-          'Every override is logged with who, when and why',
-          'Tickets go to the right department automatically',
+          'Review issue details and suggested category',
+          'Confirm or correct the priority and department',
+          'Keep human decisions visible in the audit trail',
         ],
         action: 'Open command center',
         icon: <IconAuthority />,
@@ -162,9 +159,9 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
         description:
           'A mobile work queue ordered by deadline, with routing and photo proof when the job is done.',
         points: [
-          'Jobs sorted by how soon they are due',
-          'Before and after photos checked by AI',
-          'Digital sign-off closes the work order',
+          'See assigned work and its reported location',
+          'Record progress from the field',
+          'Add completion photos for review',
         ],
         action: 'Open field app',
         icon: <IconWorker />,
@@ -176,9 +173,9 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
         description:
           'See where problems cluster across wards and where the next ones are likely to appear.',
         points: [
-          'Density clustering adjusted for reporting bias',
-          'Ward-level heatmaps',
-          'Seven-day maintenance forecast',
+          'Explore issue patterns across wards',
+          'Compare categories and priority levels',
+          'Support city planning with a spatial view',
         ],
         action: 'Open hotspot map',
         icon: <IconMap />,
@@ -190,75 +187,83 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
       title: 'Citizen capture',
       model: 'HTML5 Geolocation, EXIF extractor',
       summary:
-        'A resident takes a geotagged photo and can add a voice note in English, Hindi, Punjabi, Bengali, Tamil, Telugu, Marathi or Hinglish.',
+        'A resident can describe an issue, attach visual evidence, record a voice note, and provide a location.',
       technical:
-        'Reads device GPS (accuracy under 5 m across all Indian urban jurisdictions), timestamp and orientation. The image is compressed to WebP so it uploads quickly on weak mobile networks.',
+        'The report brings its description, evidence, and location together as the starting point for municipal review.',
     },
     {
       title: 'Defect detection',
-      model: 'YOLOv11x-OBB fine-tuned on Pan-India Municipal Datasets',
+      model: 'Image-based issue review',
       summary:
         'Oriented bounding boxes mark the defect type, its size and how severe it looks.',
       technical:
-        'Runs inference on five classes: pothole, garbage, streetlight, water leak and drainage across Indian road conditions. Outputs a vision confidence score from 0.00 to 1.00.',
+        'Issue categories provide a consistent starting point for sorting common street and public-service reports.',
     },
     {
       title: 'Language understanding',
-      model: 'XLM-RoBERTa with Pan-Indian Indic-LLM triage classifier',
+      model: 'Language-aware report triage',
       summary:
         'Reads code-mixed Hindi, Punjabi, Bengali, Marathi, Tamil and English to find the location and how urgent the report is.',
       technical:
-        'Picks out Indian municipal landmarks (e.g. "metro station gate ke paas", "near main chowk") and scores urgency from the wording. The result is combined with the vision score.',
+        'Reports can be written in English or local languages, with context reviewed by an authorized officer.',
     },
     {
       title: 'Priority scoring',
-      model: 'CityPulse fusion engine (vision, language, spatial density)',
+      model: 'Priority and department review',
       summary:
         'Assigns a priority from P1 critical to P4 low, and a department.',
       technical:
-        'Fused score F = 0.55 (vision) + 0.35 (language) + 0.10 (proximity). High-severity defects with a deadline under 12 hours are escalated immediately.',
+        'A clear priority and department help local teams decide what needs attention and who should respond.',
     },
     {
       title: 'Officer review',
-      model: 'Immutable audit-log state machine',
+      model: 'Human-in-the-loop verification',
       summary:
         'A municipal officer reviews the triage and either confirms it or overrides it.',
       technical:
-        'Each manual action stores the actor, timestamp, old and new values, and a reason code in an append-only audit trail conforming to Smart Cities Mission guidelines.',
+        'Officers can confirm or override the suggested classification. The decision and its reason are recorded for review.',
     },
     {
       title: 'Crew dispatch',
-      model: 'Vehicle routing engine with deadline constraints',
+      model: 'Ward and department assignment',
       summary:
         'The work order goes to the nearest ward crew, ordered by priority.',
       technical:
-        'Routes are optimised dynamically across city zones and wards to keep strict municipal SLA deadlines met.',
+        'Verified reports can be assigned to a field crew, keeping ownership visible from desk to street.',
     },
     {
       title: 'Repair proof',
-      model: 'Siamese network with structural similarity (SSIM)',
+      model: 'Field completion evidence',
       summary:
         'The crew uploads a photo after the repair and the system compares it with the original.',
       technical:
-        'A ticket only moves from "Verification uploaded" to "Resolved" once the pothole fill or garbage clearance is visible in the comparison.',
+        'Crews can add after-work photos, and residents can review the reported outcome as the ticket progresses.',
     },
     {
       title: 'Seven-day forecast',
-      model: 'PostGIS ST_ClusterDBSCAN with a temporal random forest',
+      model: 'Spatial issue patterns',
       summary:
         'Highlights sectors likely to see repeat failures so crews can act before complaints arrive.',
       technical:
-        'Normalises for reporting bias using ward population density, and predicts repeat failures up to seven days ahead for municipal corporations nationwide.',
+        'A ward-level map gives city teams a spatial view of the reports they receive and where issues collect.',
     },
   ];
 
   const stage = stages[activeStage];
 
   const stats = [
-    { label: 'Open reports', value: String(totalReports), note: 'Across 6 wards' },
-    { label: 'Critical (P1)', value: String(criticalP1Count), note: 'Due within 12 hours', alert: true },
-    { label: 'Detection accuracy', value: '96.8%', note: 'YOLOv11 on test set' },
-    { label: 'Triage time', value: '< 1.4 s', note: 'Photo to priority' },
+    { label: 'Civic issue types', value: '05', note: 'One clear place to report' },
+    { label: 'Ticket stages', value: '08', note: 'From report to resolution' },
+    { label: 'Connected roles', value: '03', note: 'Residents, officers, crews' },
+    { label: 'Built for', value: 'IN', note: 'India’s local city context' },
+  ];
+
+  const issueCards = [
+    { name: 'Pothole', department: 'Roads & Public Works', description: 'Road damage that can turn an ordinary trip into a safety risk.', icon: <Construction /> },
+    { name: 'Garbage Accumulation', department: 'Sanitation & Solid Waste', description: 'Uncollected waste affecting a footpath, street, or shared space.', icon: <Trash2 /> },
+    { name: 'Damaged Streetlight', department: 'Electrical & Street Lighting', description: 'Dark stretches and broken lights that need a local response.', icon: <Lightbulb /> },
+    { name: 'Water Leakage', department: 'Water Supply & Pipelines', description: 'Leaking pipes and water loss that residents should be able to flag.', icon: <Droplets /> },
+    { name: 'Drainage Problem', department: 'Drainage & Sewerage', description: 'Blocked drains and overflow that can disrupt a whole neighbourhood.', icon: <Waves /> },
   ];
 
   type NavItem = {
@@ -416,8 +421,11 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4FE0]';
 
   return (
-    <div className="cp-root min-h-screen bg-white text-[#0F1B2A] antialiased selection:bg-[#1F4FE0] selection:text-white">
+    <MotionConfig reducedMotion="user">
+    <div className="cp-root citypulse-home min-h-screen bg-white text-[#0F1B2A] antialiased selection:bg-[#1F4FE0] selection:text-white">
       <style>{FONT_CSS}</style>
+
+      <a className="skip-link" href="#main-content">Skip to main content</a>
 
       {/* Header */}
       <header
@@ -429,6 +437,7 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
           <button
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            aria-label="CityPulse home"
             className={`flex items-center gap-3 text-left transition-opacity hover:opacity-90 ${focus}`}
           >
             <CityPulseLogo size={36} />
@@ -588,9 +597,9 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
                 <div className="flex items-center justify-between px-2 py-1 text-xs text-[#5B6B7C]">
                   <div className="flex items-center gap-2">
                     <span className="h-2 w-2 rounded-full bg-[#1E9E6A]" />
-                    <span>All systems operational</span>
+                    <span>Five civic issue types</span>
                   </div>
-                  <span className="cp-mono font-medium">{totalReports} reports</span>
+            <span className="cp-mono font-medium">Across India</span>
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -634,73 +643,176 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
         </AnimatePresence>
       </header>
 
+      <main id="main-content">
       {/* Hero */}
-      <section className="mx-auto max-w-7xl px-6 pb-16 pt-14 lg:pt-20">
-        <div className="grid items-center gap-12 lg:grid-cols-12">
+      <section className="home-hero" aria-labelledby="home-title">
+        <div className="home-hero-inner">
           <motion.div
-            className="lg:col-span-5"
-            initial={{ opacity: 0, y: 12 }}
+            className="home-hero-copy"
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
           >
-            <h1 className="text-[2.6rem] font-extrabold leading-[1.08] tracking-[-0.03em] text-[#0F1B2A] sm:text-[3.4rem]">
-              Autonomous civic intelligence for all Indian cities.
+            <p className="home-eyebrow"><span aria-hidden="true" /> Civic action, made visible</p>
+            <h1 id="home-title">
+              Every city.<br />
+              <span>Every voice.</span><br /> <em>One pulse.</em>
             </h1>
-
-            <p className="mt-6 max-w-[34rem] text-[17px] leading-[1.65] text-[#44546A]">
-              CityPulse processes citizen photos and voice reports in English, Hindi, Punjabi, Bengali, Marathi, and Tamil across urban local bodies in India. AI prioritizes defects by urgency, dispatches ward crews, and keeps municipal officers in control with immutable audit records.
+            <p className="home-hero-description">
+              A pothole on one street. A blocked drain down the road. CityPulse gives people across India a clear way to report civic issues—and connects local teams to the work of resolving them.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <button
-                onClick={roleConfig.heroPrimaryAction}
-                className={`group inline-flex items-center gap-2 rounded-lg bg-[#1F4FE0] px-5 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#1840B8] active:bg-[#14338F] cursor-pointer ${focus}`}
-              >
-                {roleConfig.heroPrimaryLabel}
-                <span className="transition-transform group-hover:translate-x-0.5">
-                  <Chevron />
-                </span>
+            <div className="home-hero-actions">
+              <button onClick={roleConfig.heroPrimaryAction} className={`home-primary-cta ${focus}`}>
+                {roleConfig.heroPrimaryLabel}<Chevron />
               </button>
-              <button
-                onClick={roleConfig.heroSecondaryAction}
-                className={`inline-flex items-center rounded-lg border border-[#CBD3DD] bg-white px-5 py-3 text-[15px] font-semibold text-[#0F1B2A] transition-colors hover:border-[#0F1B2A] hover:bg-[#F7F9FB] cursor-pointer ${focus}`}
-              >
-                {roleConfig.heroSecondaryLabel}
+              <button onClick={() => document.getElementById('workspaces')?.scrollIntoView({ behavior: 'smooth' })} className={`home-secondary-cta ${focus}`}>
+                Explore CityPulse <span aria-hidden="true">↘</span>
               </button>
             </div>
 
-            <dl className="mt-12 grid grid-cols-2 border-t border-[#E3E8EE] sm:grid-cols-4">
-              {stats.map((s, i) => (
-                <div
-                  key={s.label}
-                  className={`py-4 pr-4 ${i > 0 ? 'sm:border-l sm:border-[#E3E8EE] sm:pl-4' : ''}`}
-                >
-                  <dt className="text-[13px] text-[#5B6B7C]">{s.label}</dt>
-                  <dd
-                    className={`mt-1 text-2xl font-bold tabular-nums tracking-tight ${s.alert ? 'text-[#C23B22]' : 'text-[#0F1B2A]'
-                      }`}
-                  >
-                    {s.value}
-                  </dd>
-                  <p className="mt-0.5 text-xs text-[#7A8999]">{s.note}</p>
-                </div>
-              ))}
-            </dl>
+            <div className="home-hero-note">
+              <span className="home-avatar-stack" aria-hidden="true"><i>R</i><i>O</i><i>F</i></span>
+              <p>Made for residents, municipal teams, and the people who keep a city moving.</p>
+            </div>
           </motion.div>
 
           <motion.div
-            className="lg:col-span-7"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.6, delay: 0.15 }}
+            className="home-hero-art"
+            initial={{ opacity: 0, scale: 0.97, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
           >
-            <div className="overflow-hidden rounded-xl border border-[#D5DCE4] bg-[#0B1220]">
-              <CityDigitalTwin3D />
+            <div className="city-art" role="img" aria-label="Illustration of a city map connecting a resident report to a field repair">
+              <svg className="city-art-map" viewBox="0 0 720 590" aria-hidden="true" focusable="false">
+                <defs>
+                  <pattern id="map-grid" width="34" height="34" patternUnits="userSpaceOnUse">
+                    <circle cx="2" cy="2" r="1.2" fill="#b9c8db" opacity=".55" />
+                  </pattern>
+                  <linearGradient id="map-wash" x1="0" x2="1" y1="0" y2="1">
+                    <stop offset="0" stopColor="#eaf1ff" />
+                    <stop offset="1" stopColor="#f8eee1" />
+                  </linearGradient>
+                </defs>
+                <rect width="720" height="590" rx="34" fill="url(#map-wash)" />
+                <rect width="720" height="590" rx="34" fill="url(#map-grid)" />
+                <path d="M-30 157C116 199 156 65 287 101s168 152 311 120 157-15 171-10M-12 419c111-55 171 27 285-8s152-118 261-89 133 102 206 67" fill="none" stroke="#fff" strokeWidth="48" strokeLinecap="round" />
+                <path d="M-30 157C116 199 156 65 287 101s168 152 311 120 157-15 171-10M-12 419c111-55 171 27 285-8s152-118 261-89 133 102 206 67" fill="none" stroke="#d9e1ee" strokeWidth="2" strokeDasharray="7 8" />
+                <path d="M147-20c-12 125 75 190 42 302s-5 178 76 328M474-14c-48 102-15 187 53 253s45 162 18 367" fill="none" stroke="#fff" strokeWidth="27" strokeLinecap="round" />
+                <path d="M147-20c-12 125 75 190 42 302s-5 178 76 328M474-14c-48 102-15 187 53 253s45 162 18 367" fill="none" stroke="#d9e1ee" strokeWidth="1.5" strokeDasharray="5 7" />
+                <g fill="#d7e2d4" opacity=".72">
+                  <path d="M45 260h80v72H45zM223 38h76v43h-76zM342 161h68v43h-68zM523 55h85v63h-85zM77 476h110v54H77zM426 451h95v61h-95zM589 375h62v48h-62z" />
+                </g>
+                <g fill="#e8d9c6" opacity=".7">
+                  <path d="M310 34h51v49h-51zM548 149h85v48h-85zM279 273h78v64h-78zM30 360h99v42H30zM557 483h73v51h-73z" />
+                </g>
+                <path d="M137 288c83-79 146-58 226-15s111 83 211 20" fill="none" stroke="#1f4fe0" strokeWidth="3" strokeDasharray="4 10" strokeLinecap="round" />
+                <g transform="translate(357 273)">
+                  <circle r="35" fill="#1f4fe0" opacity=".12" />
+                  <circle r="21" fill="#1f4fe0" />
+                  <path d="M0-9c-6 0-10 4-10 9 0 8 10 17 10 17S10 8 10 0C10-5 6-9 0-9Zm0 12a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z" fill="#fff" />
+                </g>
+                <g transform="translate(149 285)"><circle r="15" fill="#fff" stroke="#1f4fe0" strokeWidth="3"/><circle r="5" fill="#1f4fe0"/></g>
+                <g transform="translate(572 287)"><circle r="15" fill="#fff" stroke="#19a878" strokeWidth="3"/><path d="m-6 0 4 4 8-9" fill="none" stroke="#19a878" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></g>
+                <g transform="translate(281 396)" aria-hidden="true">
+                  <ellipse cx="0" cy="24" rx="13" ry="4" fill="#8594aa" opacity=".22" />
+                  <circle cx="0" cy="-2" r="6" fill="#9b6246" />
+                  <path d="M-7 7q7-7 14 0l2 13H-9Z" fill="#1f4fe0" />
+                  <path d="m-5 18-2 9m12-9 2 9" stroke="#c27c50" strokeWidth="4" strokeLinecap="round" />
+                  <path d="m-6 9-7 8m19-8 6 5" stroke="#9b6246" strokeWidth="3" strokeLinecap="round" />
+                  <path d="M-3-8q3-5 7 0" fill="none" stroke="#26354a" strokeWidth="3" strokeLinecap="round" />
+                </g>
+                <g transform="translate(475 361)" aria-hidden="true">
+                  <ellipse cx="0" cy="26" rx="12" ry="4" fill="#8594aa" opacity=".22" />
+                  <circle cx="0" cy="-1" r="5.5" fill="#704b3b" />
+                  <path d="M-7 8q7-7 14 0l2 12H-9Z" fill="#19a878" />
+                  <path d="m-5 19-1 8m11-8 2 8" stroke="#425775" strokeWidth="4" strokeLinecap="round" />
+                  <path d="m-6 9-6 7m18-7 5 6" stroke="#704b3b" strokeWidth="3" strokeLinecap="round" />
+                  <path d="M-5-5q5-7 10 0" fill="#26354a" />
+                </g>
+              </svg>
+              <div className="city-art-label"><span className="city-art-label-dot" /> INDIA <span>•</span> WARD-LEVEL VIEW</div>
+              <div className="city-art-card report-card">
+                <div className="report-card-image" aria-hidden="true"><span className="road-crack" /></div>
+                <div className="report-card-content">
+                  <div className="report-card-top"><span>SAMPLE REPORT</span><span className="report-priority">P1</span></div>
+                  <strong>Road needs attention</strong>
+                  <p>Sample ward <span>•</span> Example</p>
+                </div>
+              </div>
+              <div className="city-art-card repair-card">
+                <span className="repair-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></svg></span>
+                <span><strong>Next step</strong><small>Shared with a local crew</small></span>
+                <span className="repair-arrow" aria-hidden="true">↗</span>
+              </div>
+              <div className="art-orbit orbit-one" aria-hidden="true" />
+              <div className="art-orbit orbit-two" aria-hidden="true" />
             </div>
-            <p className="mt-3 text-[13px] text-[#5B6B7C]">
-              Interactive 3D Urban Digital Twin. Drag to rotate, select an anomaly beacon to inspect AI detection.
-            </p>
+            <p className="home-art-caption"><span>01 / 03</span> One report can move a whole response forward.</p>
           </motion.div>
+        </div>
+        <dl className="home-proof-strip" aria-label="CityPulse at a glance">
+          {stats.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd><span>{item.note}</span></div>)}
+        </dl>
+      </section>
+
+      <div className="issue-ribbon" aria-label="Five civic issue categories">
+        <div className="issue-ribbon-track">
+          {[0, 1].map((copy) => <ul key={copy} aria-hidden={copy === 1}>
+            {['Potholes', 'Streetlights', 'Water leaks', 'Drainage', 'Garbage'].map((label, index) => <li key={label}><span aria-hidden="true">{['✳', '◉', '〰', '⌁', '✣'][index]}</span>{label}</li>)}
+          </ul>)}
+        </div>
+      </div>
+
+      <section className="india-story" aria-labelledby="india-story-title">
+        <div className="india-story-copy">
+          <p className="section-kicker"><span>01</span> LOCAL BY NATURE. INDIA IN SCOPE.</p>
+          <h2 id="india-story-title">One civic language.<br /><em>Every city’s own voice.</em></h2>
+          <p>India’s cities don’t share one street, one language, or one set of priorities. CityPulse gives each report a local context—its ward, issue, department, and the people responsible for acting on it.</p>
+          <p className="india-story-note">A civic workflow designed to adapt to municipal teams and neighbourhoods across India.</p>
+        </div>
+        <IndiaCivicNetwork3D />
+      </section>
+
+      <section className="issue-showcase" id="issues" aria-labelledby="issue-showcase-title">
+        <div className="showcase-heading">
+          <div>
+            <p className="section-kicker"><span>02</span> THE EVERYDAY ISSUES</p>
+            <h2 id="issue-showcase-title">Small signals.<br /><em>Meaningful change.</em></h2>
+          </div>
+          <p>Five clear starting points for the civic issues people encounter every day. Each one connects the report to the department best placed to review it.</p>
+        </div>
+        <div className="issue-card-grid">
+          {issueCards.map((item, index) => (
+            <article className={`issue-detail-card issue-tone-${index + 1}`} key={item.name}>
+              <div className="issue-detail-top"><span>0{index + 1}</span><span className="issue-card-icon" aria-hidden="true">{item.icon}</span></div>
+              <h3>{item.name}</h3>
+              <p>{item.description}</p>
+              <span className="issue-department">{item.department}</span>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="civic-journey" aria-labelledby="journey-title">
+        <div className="journey-heading">
+          <p className="section-kicker"><span>03</span> FROM FIRST SIGNAL TO STREET-LEVEL RESPONSE</p>
+          <h2 id="journey-title">A report moves through <em>people.</em></h2>
+          <p>Clear handoffs make the work easier to follow—from the person who notices an issue to the local team that can respond.</p>
+        </div>
+        <div className="journey-grid">
+          <article className="journey-card journey-report">
+            <div className="journey-art"><ReportScene /></div>
+            <div className="journey-copy"><span>01 / RESIDENT</span><h3>Show what’s happening.</h3><p>Describe the problem, add a photo or voice note, and share where it is.</p></div>
+          </article>
+          <article className="journey-card journey-review">
+            <div className="journey-art"><ReviewScene /></div>
+            <div className="journey-copy"><span>02 / CITY TEAM</span><h3>Get it to the right desk.</h3><p>Municipal staff review the details, adjust the classification, and assign the work.</p></div>
+          </article>
+          <article className="journey-card journey-repair">
+            <div className="journey-art"><RepairScene /></div>
+            <div className="journey-copy"><span>03 / FIELD CREW</span><h3>Bring the fix into view.</h3><p>Crews update progress and add completion evidence for the report to move forward.</p></div>
+          </article>
         </div>
       </section>
 
@@ -719,18 +831,9 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
 
           <div className="mt-10 divide-y divide-[#DDE3EA] overflow-hidden rounded-xl border border-[#DDE3EA] bg-white">
             {visiblePortals.map((p) => (
-              <div
+              <article
                 key={p.key}
-                onClick={() => navigateTo(p.key)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    navigateTo(p.key);
-                  }
-                }}
-                className={`group grid w-full gap-6 px-6 py-7 text-left transition-colors hover:bg-[#F9FAFC] md:grid-cols-12 md:items-start cursor-pointer ${focus}`}
+                className="group grid w-full gap-6 px-6 py-7 text-left transition-colors hover:bg-[#F9FAFC] md:grid-cols-12 md:items-start"
               >
                 <div className="flex items-start gap-4 md:col-span-4">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#EAF0FF] text-[#1F4FE0]">
@@ -787,14 +890,14 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
                       </li>
                     ))}
                   </ul>
-                  <span className="hidden shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold text-[#1F4FE0] lg:flex">
+                  <button type="button" onClick={() => navigateTo(p.key)} className={`flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold text-[#1F4FE0] ${focus}`}>
                     {p.action}
-                    <span className="transition-transform group-hover:translate-x-0.5">
+                    <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">
                       <Chevron />
                     </span>
-                  </span>
+                  </button>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
         </div>
@@ -886,152 +989,53 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
         </div>
       </section>
 
-      {/* Pre-Footer Callout Strip */}
-      <section className="border-t border-[#E3E8EE] bg-white py-14">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-6 lg:flex-row lg:items-center">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight text-[#0F1B2A]">
-              Ready to report an issue or review live ward triage?
-            </h2>
-            <p className="mt-2 text-[15px] text-[#44546A]">
-              Submit geotagged photos or open the municipal command center to manage SLA deadlines.
-            </p>
-          </div>
+      </main>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <button
-              onClick={roleConfig.heroPrimaryAction}
-              className={`group inline-flex items-center gap-2 rounded-lg bg-[#1F4FE0] px-5 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#1840B8] active:bg-[#14338F] cursor-pointer ${focus}`}
-            >
-              {roleConfig.heroPrimaryLabel}
-              <span className="transition-transform group-hover:translate-x-0.5">
-                <Chevron />
-              </span>
-            </button>
-            <button
-              onClick={roleConfig.heroSecondaryAction}
-              className={`inline-flex items-center rounded-lg border border-[#CBD3DD] bg-white px-5 py-3 text-[15px] font-semibold text-[#0F1B2A] transition-colors hover:border-[#0F1B2A] hover:bg-[#F7F9FB] cursor-pointer ${focus}`}
-            >
-              {roleConfig.heroSecondaryLabel}
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Main Architectural Footer */}
-      <footer className="border-t border-[#E3E8EE] bg-[#F5F7FA] py-14">
-        <div className="mx-auto max-w-7xl px-6">
-          <div className="grid gap-10 md:grid-cols-12">
-            {/* Brand Column */}
-            <div className="md:col-span-4">
-              <div className="flex items-center gap-3">
-                <CityPulseLogo size={32} />
-                <span className="text-[15px] font-semibold tracking-tight text-[#0F1B2A]">CityPulse</span>
-              </div>
-              <p className="mt-3 max-w-sm text-sm leading-relaxed text-[#44546A]">
-                National civic intelligence and multimodal infrastructure triage for Indian municipal corporations. Combining computer vision, Indic language triage, and spatial predictive maintenance.
-              </p>
-
-            </div>
-
-            {/* Workspaces Column */}
-            <div className="md:col-span-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#0F1B2A]">Workspaces</h3>
-              <ul className="mt-4 space-y-2.5 text-sm">
-                {roleConfig.footerLinks.map((link) => (
-                  <li key={link.label}>
-                    <button
-                      onClick={link.onClick}
-                      className={`text-sm text-[#44546A] hover:text-[#0F1B2A] transition-colors text-left cursor-pointer ${focus}`}
-                    >
-                      {link.label}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Pipeline & Models Column */}
-            <div className="md:col-span-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#0F1B2A]">Pipeline & Models</h3>
-              <ul className="mt-4 space-y-2.5 text-sm">
-                <li>
-                  <button
-                    onClick={() => {
-                      setActiveStage(1);
-                      document.getElementById('pipeline')?.scrollIntoView({ behavior: 'smooth' });
-                    }}
-                    className={`text-sm text-[#44546A] hover:text-[#0F1B2A] transition-colors text-left ${focus}`}
-                  >
-                    Defect detection (YOLOv11x)
-                  </button>
-                </li>
-                <li>
-                  <button
-                    onClick={() => {
-                      setActiveStage(2);
-                      document.getElementById('pipeline')?.scrollIntoView({ behavior: 'smooth' });
-                    }}
-                    className={`text-sm text-[#44546A] hover:text-[#0F1B2A] transition-colors text-left ${focus}`}
-                  >
-                    Language triage (XLM-RoBERTa)
-                  </button>
-                </li>
-                <li>
-                  <button
-                    onClick={() => {
-                      setActiveStage(4);
-                      document.getElementById('pipeline')?.scrollIntoView({ behavior: 'smooth' });
-                    }}
-                    className={`text-sm text-[#44546A] hover:text-[#0F1B2A] transition-colors text-left ${focus}`}
-                  >
-                    Officer audit log
-                  </button>
-                </li>
-                <li>
-                  <button
-                    onClick={() => {
-                      setActiveStage(7);
-                      document.getElementById('pipeline')?.scrollIntoView({ behavior: 'smooth' });
-                    }}
-                    className={`text-sm text-[#44546A] hover:text-[#0F1B2A] transition-colors text-left ${focus}`}
-                  >
-                    Seven-day PostGIS forecast
-                  </button>
-                </li>
-              </ul>
-            </div>
-
-            {/* Governance & Standards Column */}
-            <div className="md:col-span-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#0F1B2A]">Governance & Standards</h3>
-              <ul className="mt-4 space-y-2.5 text-sm text-[#44546A]">
-                <li>DPDP Act 2023 metadata stripping</li>
-                <li>Append-only HITL audit trail</li>
-                <li>Smart Cities Mission SLA tracking</li>
-              </ul>
-            </div>
-          </div>
-
-          {/* Bottom Legal & Telemetry Bar */}
-          <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-[#DDE3EA] pt-6 sm:flex-row sm:items-center">
+      <footer className="city-footer">
+        <div className="city-footer-inner">
+          <section className="footer-cta" aria-labelledby="footer-cta-title">
             <div>
-              <p className="text-xs text-[#5B6B7C]">
-                CityPulse AI • National Smart City Infrastructure Intelligence
-              </p>
-              <p className="mt-1 text-xs text-[#7A8999]">
-                Delhi NCR • Mumbai • Bengaluru • Ludhiana • Hyderabad • Ahmedabad • Pune • Chennai
-              </p>
+              <p className="section-kicker"><span>04</span> THE NEXT STEP STARTS HERE</p>
+              <h2 id="footer-cta-title">Better cities begin<br /><em>with being heard.</em></h2>
+              <p>Report a civic issue, follow a repair, or see how CityPulse helps local teams coordinate the work.</p>
+            </div>
+            <div className="footer-cta-actions">
+              <button onClick={roleConfig.heroPrimaryAction} className={`footer-primary ${focus}`}>{roleConfig.heroPrimaryLabel}<Chevron /></button>
+              <button onClick={roleConfig.heroSecondaryAction} className={`footer-secondary ${focus}`}>{roleConfig.heroSecondaryLabel}</button>
+            </div>
+            <span className="footer-cta-orbit" aria-hidden="true">✳</span>
+          </section>
+
+          <div className="footer-main">
+            <div className="footer-brand">
+              <a href="#main-content" className="footer-brand-mark" aria-label="CityPulse home"><CityPulseLogo size={38} /><span>CityPulse</span></a>
+              <p>A clearer civic journey, built around the people who report, review, and repair everyday issues.</p>
+              <span className="footer-country-tag"><i /> Designed for cities across India</span>
             </div>
 
-            <div className="flex items-center gap-6">
-              <button
-                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                className={`text-xs font-semibold text-[#1F4FE0] hover:text-[#1840B8] transition-colors ${focus}`}
-              >
-                Back to top ↑
-              </button>
+            <nav className="footer-column" aria-label="Explore CityPulse">
+              <h3>Explore</h3>
+              <a href="#issues">Issue categories</a>
+              <a href="#workspaces">Workspaces</a>
+              <a href="#pipeline">How it works</a>
+            </nav>
+
+            <nav className="footer-column" aria-label="CityPulse workspaces">
+              <h3>Workspaces</h3>
+              {roleConfig.footerLinks.map((link) => <button key={link.label} onClick={link.onClick}>{link.label}<Chevron /></button>)}
+            </nav>
+
+            <div className="footer-column footer-india-column">
+              <h3>Across India</h3>
+              <p>Local needs differ from one neighbourhood to the next. CityPulse is shaped around wards, departments, and municipal workflows.</p>
+              <div className="footer-city-tags"><span>North</span><span>South</span><span>East</span><span>West</span><span>Central</span></div>
             </div>
+          </div>
+
+          <div className="footer-bottom">
+            <span>© {new Date().getFullYear()} CityPulse</span>
+            <span>Made for the people who make cities work.</span>
+            <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className={focus}>Back to top <span aria-hidden="true">↑</span></button>
           </div>
         </div>
       </footer>
@@ -1044,5 +1048,6 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
         onSuccess={handleAuthSuccess}
       />
     </div>
+    </MotionConfig>
   );
 };
