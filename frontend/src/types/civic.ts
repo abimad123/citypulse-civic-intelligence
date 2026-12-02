@@ -48,6 +48,7 @@ export interface CivicComplaint {
   lat: number;
   lng: number;
   imageUrl: string;
+  imageUrls?: string[];
   afterImageUrl: string;
   visionConfidence: number; // AI Computer Vision confidence score (0-1)
   nlpConfidence: number; // Natural Language Processing classification confidence (0-1)

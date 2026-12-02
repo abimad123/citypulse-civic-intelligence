@@ -21,6 +21,7 @@ import { CitizenPortal } from '../../pages/CitizenPortal';
 import { CitizenProfile } from '../../pages/CitizenProfile';
 import { AuthorityDashboard } from '../../pages/AuthorityDashboard';
 import { FieldWorkerPortal } from '../../pages/FieldWorkerPortal';
+import { GisHotspotMap } from '../../pages/GisHotspotMap';
 
 export type TabKey = 'authority' | 'map' | 'citizen' | 'worker';
 export type CitizenSubRoute = 'report' | 'submission' | 'profile';
@@ -79,6 +80,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <CitizenPortal
             complaints={complaints}
             onAddComplaint={onAddComplaint}
+            onUpdateComplaint={onUpdateComplaint}
             userName={user?.name}
             userWard={user?.ward}
             userPhone={user?.phone}
@@ -99,26 +101,13 @@ export const AppShell: React.FC<AppShellProps> = ({
         );
       case 'map':
         return (
-          <div className="rounded-xl border border-[#DDE3EA] bg-white p-6 shadow-xs">
-            <div className="flex items-center justify-between pb-4 border-b border-[#E3E8EE]">
-              <div>
-                <h2 className="text-xl font-bold text-[#0F1B2A]">GIS Hotspot Map</h2>
-                <p className="text-sm text-[#5B6B7C]">Geospatial cluster analysis across active municipal zones</p>
-              </div>
-              <span className="font-mono text-xs px-3 py-1 bg-[#F5F7FA] text-[#0F1B2A] rounded-md border border-[#E3E8EE] tabular-nums font-semibold">
-                {complaintCount} Geocoded Points
-              </span>
-            </div>
-            <div className="mt-6 h-96 rounded-xl border border-dashed border-[#CBD3DD] bg-[#F5F7FA] flex flex-col items-center justify-center text-[#5B6B7C] p-6 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white border border-[#E3E8EE] mb-3 text-[#1F4FE0]">
-                <MapPin className="w-6 h-6" strokeWidth={1.75} />
-              </div>
-              <p className="font-semibold text-sm text-[#0F1B2A]">Pan-India Geospatial Hotspot Map</p>
-              <p className="text-xs text-[#5B6B7C] mt-1 max-w-md">
-                Showing {complaintCount} geocoded municipal defects with DBSCAN clustering across Ludhiana and regional smart city pilot sectors.
-              </p>
-            </div>
-          </div>
+          <GisHotspotMap
+            complaints={complaints}
+            onInspectComplaint={(id) => {
+              setSelectedComplaintId(id);
+              onTabChange('authority');
+            }}
+          />
         );
       case 'worker':
         return (
