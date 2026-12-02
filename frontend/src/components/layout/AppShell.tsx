@@ -26,6 +26,7 @@ import { FieldWorkerPortal } from '../../pages/FieldWorkerPortal';
 import { WorkerProfile } from '../../pages/WorkerProfile';
 import { GisHotspotMap } from '../../pages/GisHotspotMap';
 import { CityPulseLogo } from '../common/CityPulseLogo';
+import { AccessibilityToolbar, BhashiniLanguageMenu } from '../common/BhashiniLanguageMenu';
 
 export type TabKey = 'authority' | 'map' | 'citizen' | 'worker';
 export type CitizenSubRoute = 'report' | 'submission' | 'profile';
@@ -157,8 +158,9 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   return (
     <div className="flex flex-col h-screen bg-[#F8FAFC] text-[#0F1B2A] antialiased selection:bg-[#1F4FE0] selection:text-white">
+      <a className="a11y-skip" href="#main-content">Skip to Main Content</a>
       {/* Header */}
-      <header className="flex h-14 items-center justify-between px-4 sm:px-6 border-b border-[#E3E8EE] bg-white shrink-0 z-20">
+      <header className="flex h-14 items-center justify-between px-4 sm:px-6 border-b border-[#E3E8EE] bg-white shrink-0 z-50">
         <div className="flex items-center gap-3">
           {/* Mobile menu */}
           <button
@@ -185,12 +187,12 @@ export const AppShell: React.FC<AppShellProps> = ({
             <CityPulseLogo size={34} className="shrink-0" />
             <div>
               <div className="flex items-center gap-1.5">
-                <h1 className="text-lg font-bold tracking-tight text-[#0F1B2A] group-hover:text-[#1F4FE0] transition-colors">
+                <h1 className="text-sm font-bold tracking-tight text-[#0F1B2A] transition-colors group-hover:text-[#1F4FE0] sm:text-lg">
                   CityPulse AI
                 </h1>
                 <ChevronRight className="w-3.5 h-3.5 text-[#7A8999]" strokeWidth={1.75} />
               </div>
-              <p className="text-[10px] text-[#5B6B7C] leading-none">Smart Cities Mission • India</p>
+              <p className="hidden text-[10px] leading-none text-[#5B6B7C] sm:block">Smart Cities Mission • India</p>
             </div>
           </button>
         </div>
@@ -199,9 +201,11 @@ export const AppShell: React.FC<AppShellProps> = ({
             <span className="h-1.5 w-1.5 rounded-full bg-[#1E9E6A] animate-pulse" />
             <span>AI Pipeline: Online • 98.4% SLA</span>
           </div>
-          <button onClick={onNavigateHome} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 text-[#44546A] hover:text-[#0F1B2A] hover:bg-[#F5F7FA] rounded-lg border border-[#E3E8EE] transition-colors">
+          <BhashiniLanguageMenu />
+          <AccessibilityToolbar />
+          <button onClick={onNavigateHome} className="flex items-center gap-1.5 rounded-lg border border-[#E3E8EE] px-2 py-1.5 text-xs font-semibold text-[#44546A] transition-colors hover:bg-[#F5F7FA] hover:text-[#0F1B2A] sm:px-3">
             <ArrowLeft className="w-3.5 h-3.5 text-[#5B6B7C]" strokeWidth={1.75} />
-            <span>Home</span>
+            <span className="hidden sm:inline">Home</span>
           </button>
         </div>
       </header>
@@ -528,7 +532,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         )}
 
         {/* Content */}
-        <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 sm:p-6 md:p-8 pb-20 md:pb-8">
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 pb-20 sm:p-6 md:p-8 md:pb-8">
           <div className="max-w-7xl mx-auto space-y-6">{renderContent()}</div>
         </main>
       </div>

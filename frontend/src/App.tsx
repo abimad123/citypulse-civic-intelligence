@@ -16,6 +16,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthModal } from './components/auth/AuthModal';
 import type { CivicComplaint } from './types/civic';
 import { ROLE_LABELS, type UserRole } from './types/auth';
+import { LanguageProvider } from './context/LanguageContext';
 
 // Helper for portal descriptive names and role requirements
 const PORTAL_META: Record<TabKey, { name: string; requiredRole: string; description: string }> = {
@@ -338,9 +339,10 @@ function App() {
   };
 
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
+    <LanguageProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
           {/* Landing Overview */}
           <Route path="/" element={<HomeView complaints={complaints} />} />
 
@@ -457,9 +459,10 @@ function App() {
 
           {/* Fallback to root */}
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </LanguageProvider>
   );
 }
 
