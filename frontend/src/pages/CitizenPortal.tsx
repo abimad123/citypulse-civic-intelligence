@@ -18,17 +18,22 @@ import {
   FileCheck2,
   Lock,
   Image as ImageIcon,
+  Plus,
+  Building2,
+  Calendar,
 } from 'lucide-react';
-import type { CivicCategory, CivicComplaint, Department, PriorityTier, TicketStage } from '../types/civic';
+import type { AuditLogEntry, CivicCategory, CivicComplaint, Department, PriorityTier, TicketStage } from '../types/civic';
 import { WARD_CONFIG } from '../types/civic';
 import {
   IndianLocationSelector,
   type IndianLocationValue,
 } from '../components/common/IndianLocationSelector';
+import { EvidencePhotoGallery } from '../components/common/EvidencePhotoGallery';
 
 export interface CitizenPortalProps {
   complaints: CivicComplaint[];
   onAddComplaint?: (newComplaint: CivicComplaint) => void;
+  onUpdateComplaint?: (updatedComplaint: CivicComplaint) => void;
   userName?: string;
   userWard?: string;
   userPhone?: string;
@@ -107,17 +112,89 @@ const DESCRIPTION_CHIPS = [
   'Sewage water overflowing onto Gill Road service lane with foul odor.',
 ];
 
-// 8-Stage Lifecycle Array for Progress Tracker
-const LIFECYCLE_STAGES: TicketStage[] = [
-  'Submitted',
-  'AI Analyzed',
-  'Authority Verified',
-  'Assigned to Field',
-  'In Progress',
-  'Verification Uploaded',
-  'Resolved',
-  'Closed',
+const STAGE_META: Record<
+  TicketStage,
+  { label: string; summary: string; milestone: number; tone: string }
+> = {
+  Submitted: {
+    label: 'Received',
+    summary: 'Your report is logged and waiting for initial scan.',
+    milestone: 0,
+    tone: 'bg-slate-100 text-[#44546A] border-[#DDE3EA]',
+  },
+  'AI Analyzed': {
+    label: 'Under Officer Review',
+    summary: 'Severity checked; awaiting municipal officer approval.',
+    milestone: 0,
+    tone: 'bg-blue-50 text-[#1F4FE0] border-blue-200',
+  },
+  'Authority Verified': {
+    label: 'Approved for Repair',
+    summary: 'Approved by the department; scheduling a field crew.',
+    milestone: 1,
+    tone: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+  },
+  'Assigned to Field': {
+    label: 'Team Assigned',
+    summary: 'A repair crew has been assigned to your area.',
+    milestone: 2,
+    tone: 'bg-amber-50 text-amber-800 border-amber-200',
+  },
+  'In Progress': {
+    label: 'Repair Underway',
+    summary: 'Field workers are actively fixing this issue.',
+    milestone: 2,
+    tone: 'bg-amber-50 text-amber-900 border-amber-300',
+  },
+  'Verification Uploaded': {
+    label: 'Fixed — Ready for Your Check',
+    summary: 'Crew uploaded repair proof. Please confirm it looks fixed.',
+    milestone: 3,
+    tone: 'bg-emerald-50 text-[#1E9E6A] border-emerald-200',
+  },
+  Resolved: {
+    label: 'Issue Fixed',
+    summary: 'Repair verified and closed.',
+    milestone: 3,
+    tone: 'bg-emerald-50 text-[#1E9E6A] border-emerald-200',
+  },
+  Closed: {
+    label: 'Issue Fixed',
+    summary: 'Repair verified and closed.',
+    milestone: 3,
+    tone: 'bg-emerald-50 text-[#1E9E6A] border-emerald-200',
+  },
+};
+
+const MILESTONES = [
+  '1. Reported',
+  '2. Approved',
+  '3. Crew Fixing',
+  '4. Fixed & Verified',
 ];
+
+const FALLBACK_THUMBS: Record<CivicCategory, string> = {
+  Pothole:
+    'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=600&q=80',
+  'Garbage Accumulation':
+    'https://images.unsplash.com/photo-1605600659908-0ef719419d41?auto=format&fit=crop&w=600&q=80',
+  'Damaged Streetlight':
+    'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=600&q=80',
+  'Water Leakage':
+    'https://images.unsplash.com/photo-1542013936693-884638332954?auto=format&fit=crop&w=600&q=80',
+  'Drainage Problem':
+    'https://images.unsplash.com/photo-1584467541268-b040f83be3fd?auto=format&fit=crop&w=600&q=80',
+};
+
+const getPriorityLabel = (priority: PriorityTier) => {
+  if (priority === 'P1 Critical') {
+    return { text: 'Urgent Priority', cls: 'bg-red-50 text-[#C23B22] border-red-200' };
+  }
+  if (priority === 'P2 High') {
+    return { text: 'High Priority', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
+  }
+  return { text: 'Standard', cls: 'bg-[#F5F7FA] text-[#44546A] border-[#DDE3EA]' };
+};
 
 // Ward Geo-Coordinates and PIN Codes
 const WARD_METADATA: Record<string, { lat: number; lng: number; pincode: string }> = {
@@ -132,6 +209,7 @@ const WARD_METADATA: Record<string, { lat: number; lng: number; pincode: string 
 export const CitizenPortal: React.FC<CitizenPortalProps> = ({
   complaints,
   onAddComplaint,
+  onUpdateComplaint,
   userName = 'Citizen Reporter',
   userWard = 'Model Town',
   userPhone = '9876543210',
@@ -429,6 +507,10 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
       imageUrl:
         photos[0]?.url ||
         'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=800&q=80',
+      imageUrls:
+        photos.length > 0
+          ? photos.map((p) => p.url)
+          : ['https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=800&q=80'],
       afterImageUrl: '',
       visionConfidence: aiTriage.visionScore,
       nlpConfidence: aiTriage.nlpScore,
@@ -1015,224 +1097,351 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
         </div>
       )}
 
-      {/* VIEW B: MY SUBMISSIONS (/citizen/submission) */}
       {activeTab === 'submission' && (
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-[#E3E8EE]">
-            <div className="flex items-center gap-1.5">
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-[#E3E8EE]">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight text-[#0F1B2A]">
+                My Reported Issues
+              </h2>
+              <p className="text-sm text-[#44546A] mt-1">
+                Track live repair progress, see which municipal team is assigned, and confirm once work is completed.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateSubRoute?.('report')}
+              className="self-start sm:self-auto inline-flex items-center gap-2 rounded-xl bg-[#1F4FE0] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1840B8] transition-colors cursor-pointer shrink-0"
+            >
+              <Plus className="w-4 h-4" strokeWidth={1.75} />
+              <span>Report New Issue</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div className="rounded-xl border border-[#E3E8EE] bg-white p-4">
+              <p className="text-xs font-semibold text-[#5B6B7C]">Total Reported</p>
+              <p className="mt-1 cp-mono text-2xl font-bold text-[#0F1B2A] tabular-nums">
+                {complaints.length}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#E3E8EE] bg-white p-4">
+              <p className="text-xs font-semibold text-[#5B6B7C]">Work Underway</p>
+              <p className="mt-1 cp-mono text-2xl font-bold text-[#1F4FE0] tabular-nums">
+                {
+                  complaints.filter(
+                    (c) =>
+                      c.stage === 'Authority Verified' ||
+                      c.stage === 'Assigned to Field' ||
+                      c.stage === 'In Progress'
+                  ).length
+                }
+              </p>
+            </div>
+            <div className="rounded-xl border border-emerald-200 bg-white p-4">
+              <p className="text-xs font-semibold text-[#1E9E6A]">Fixed &amp; Verified</p>
+              <p className="mt-1 cp-mono text-2xl font-bold text-[#1E9E6A] tabular-nums">
+                {
+                  complaints.filter(
+                    (c) =>
+                      c.stage === 'Verification Uploaded' ||
+                      c.stage === 'Resolved' ||
+                      c.stage === 'Closed'
+                  ).length
+                }
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(['All', 'In Review', 'Field Active', 'Resolved'] as const).map((filter) => (
                 <button
                   key={filter}
+                  type="button"
                   onClick={() => setStatusFilter(filter)}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                  className={`px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
                     statusFilter === filter
-                      ? 'bg-[#0F1B2A] text-white shadow-2xs'
-                      : 'text-[#44546A] hover:bg-[#F5F7FA] hover:text-[#0F1B2A]'
+                      ? 'bg-[#0F1B2A] text-white border-[#0F1B2A]'
+                      : 'bg-white text-[#44546A] border-[#E3E8EE] hover:bg-[#F5F7FA] hover:text-[#0F1B2A]'
                   }`}
                 >
-                  <span>{filter}</span>
+                  {filter}
                 </button>
               ))}
             </div>
 
-            <span className="text-xs text-[#5B6B7C] cp-mono">
-              Showing {filteredSubmissions.length} of {complaints.length} tickets
+            <span className="text-xs text-[#5B6B7C] cp-mono tabular-nums">
+              Showing {filteredSubmissions.length} of {complaints.length} reports
             </span>
           </div>
 
-          {/* Ticket Cards Grid */}
           <div className="space-y-4">
             {filteredSubmissions.length === 0 ? (
               <div className="rounded-xl border border-[#DDE3EA] bg-white p-12 text-center text-[#5B6B7C]">
-                <FileCheck2 className="w-8 h-8 mx-auto text-[#7A8999] mb-2" strokeWidth={1.5} />
+                <FileCheck2 className="w-8 h-8 mx-auto text-[#7A8999] mb-2" strokeWidth={1.75} />
                 <p className="font-semibold text-sm text-[#0F1B2A]">No complaints found in this filter.</p>
-                <p className="text-xs text-[#7A8999] mt-1">Switch filter or submit a new incident report.</p>
+                <p className="text-xs text-[#5B6B7C] mt-1">Switch filter or report a new issue.</p>
               </div>
             ) : (
               filteredSubmissions.map((ticket) => {
                 const isExpanded = expandedTicketId === ticket.id;
-                const currentStageIdx = LIFECYCLE_STAGES.indexOf(ticket.stage);
-                const isResolvedOrVerified =
+                const stageInfo = STAGE_META[ticket.stage];
+                const priorityInfo = getPriorityLabel(ticket.priority);
+                const photoUrl =
+                  ticket.imageUrl && !ticket.imageUrl.includes('key=***')
+                    ? ticket.imageUrl
+                    : FALLBACK_THUMBS[ticket.category] || FALLBACK_THUMBS.Pothole;
+                const afterUrl =
+                  ticket.afterImageUrl ||
+                  'https://images.unsplash.com/photo-1541888946425-d0fbb1861564?auto=format&fit=crop&w=800&q=80';
+                const showComparison =
+                  Boolean(ticket.afterImageUrl) ||
+                  ticket.stage === 'Verification Uploaded' ||
                   ticket.stage === 'Resolved' ||
-                  ticket.stage === 'Closed' ||
-                  ticket.stage === 'Verification Uploaded';
+                  ticket.stage === 'Closed';
+
+                const handleConfirmFixed = () => {
+                  const entry: AuditLogEntry = {
+                    timestamp: new Date().toISOString(),
+                    actor: `${userName} (Resident)`,
+                    action: 'confirm',
+                    previousValue: ticket.stage,
+                    newValue: 'Resolved',
+                    reason: 'Resident confirmed repair photo and marked issue as fixed.',
+                  };
+                  onUpdateComplaint?.({
+                    ...ticket,
+                    stage: 'Resolved',
+                    auditLogs: [entry, ...ticket.auditLogs],
+                  });
+                };
 
                 return (
                   <div
                     key={ticket.id}
-                    className="rounded-xl border border-[#DDE3EA] bg-white overflow-hidden shadow-2xs transition-all hover:border-[#CBD3DD]"
+                    className="rounded-xl border border-[#DDE3EA] bg-white overflow-hidden transition-colors hover:border-[#CBD3DD]"
                   >
-                    {/* Header Row */}
-                    <div
-                      onClick={() => setExpandedTicketId(isExpanded ? null : ticket.id)}
-                      className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer hover:bg-[#F9FAFC] transition-colors"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="cp-mono font-bold text-xs text-[#0F1B2A] bg-[#F5F7FA] border border-[#E3E8EE] px-2 py-0.5 rounded">
-                            {ticket.id}
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                              ticket.priority.startsWith('P1')
-                                ? 'bg-red-50 text-[#C23B22] border border-red-200'
-                                : 'bg-amber-50 text-amber-800 border border-amber-200'
-                            }`}
-                          >
-                            {ticket.priority}
-                          </span>
-                          <span className="text-xs text-[#5B6B7C]">
-                            {ticket.ward} • {ticket.department}
-                          </span>
-                        </div>
-                        <h4 className="text-sm font-bold text-[#0F1B2A]">{ticket.title}</h4>
-                      </div>
-
-                      <div className="flex items-center gap-4">
-                        <div className="text-right">
-                          <span className="text-[10px] text-[#7A8999] uppercase tracking-wider block">
-                            Target SLA
-                          </span>
-                          <span className="cp-mono text-xs font-bold text-[#0F1B2A] flex items-center gap-1 justify-end">
-                            <Clock className="w-3 h-3 text-[#1F4FE0]" />
-                            {ticket.slaHoursRemaining}h remaining
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#E3E8EE] bg-white text-[#5B6B7C]"
-                        >
-                          {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Horizontal 8-Stage Lifecycle Rail */}
-                    <div className="px-5 py-3 border-t border-[#E3E8EE] bg-[#F8FAFC]">
-                      <div className="flex items-center justify-between text-[10px] text-[#5B6B7C] mb-1.5 font-semibold">
-                        <span>Municipal Resolution Progress</span>
-                        <span className="cp-mono text-[#1F4FE0]">
-                          Stage {currentStageIdx + 1} of 8: {ticket.stage}
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-8 gap-1">
-                        {LIFECYCLE_STAGES.map((stg, i) => {
-                          const isComplete = i <= currentStageIdx;
-                          return (
-                            <div key={stg} className="space-y-1">
-                              <div
-                                className={`h-1.5 rounded-full transition-colors ${
-                                  isComplete ? 'bg-[#1F4FE0]' : 'bg-[#E3E8EE]'
-                                }`}
-                              />
-                              <p
-                                className={`text-[9px] truncate ${
-                                  i === currentStageIdx
-                                    ? 'text-[#0F1B2A] font-bold'
-                                    : isComplete
-                                    ? 'text-[#44546A]'
-                                    : 'text-[#8795A5]'
-                                }`}
-                                title={stg}
-                              >
-                                {stg}
-                              </p>
+                    <div className="p-4 sm:p-5 space-y-4">
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                        <div className="flex items-start gap-3.5 min-w-0">
+                          <div className="relative shrink-0">
+                            <img
+                              src={photoUrl}
+                              alt={ticket.category}
+                              className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg object-cover border border-[#DDE3EA] bg-[#F5F7FA]"
+                            />
+                            {(ticket.imageUrls?.length || 1) > 1 && (
+                              <span className="absolute -bottom-1.5 -right-1.5 rounded-md bg-[#0F1B2A] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white tabular-nums">
+                                +{(ticket.imageUrls?.length || 1) - 1} photos
+                              </span>
+                            )}
+                          </div>
+                          <div className="space-y-1.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="cp-mono text-xs font-bold text-[#0F1B2A] bg-[#F5F7FA] border border-[#E3E8EE] px-2 py-0.5 rounded tabular-nums">
+                                {ticket.id}
+                              </span>
+                              <span className={`px-2.5 py-0.5 rounded-md border text-xs font-semibold ${stageInfo.tone}`}>
+                                {stageInfo.label}
+                              </span>
+                              <span className={`px-2 py-0.5 rounded-md border text-xs font-semibold ${priorityInfo.cls}`}>
+                                {priorityInfo.text}
+                              </span>
                             </div>
-                          );
-                        })}
-                      </div>
-                    </div>
+                            <h4 className="text-base font-bold text-[#0F1B2A] leading-snug">
+                              {ticket.title}
+                            </h4>
+                            <p className="text-sm text-[#44546A]">
+                              {ticket.ward} • {ticket.department}
+                            </p>
+                          </div>
+                        </div>
 
-                    {/* Expandable Inspection & Proof */}
-                    {isExpanded && (
-                      <div className="p-5 border-t border-[#E3E8EE] bg-white space-y-5">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                          {/* Left: Original Evidence */}
-                          <div className="space-y-3">
-                            <span className="text-xs font-bold text-[#0F1B2A] block">
-                              Visual Ingestion Evidence
+                        <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
+                          <div className="sm:text-right">
+                            <span className="text-[11px] font-semibold text-[#5B6B7C] block">
+                              Expected Fix Time
                             </span>
-                            <div className="relative rounded-xl border border-[#DDE3EA] overflow-hidden bg-[#F5F7FA] h-48 flex items-center justify-center">
-                              <img
-                                src={ticket.imageUrl}
-                                alt="Original Incident"
-                                className="w-full h-full object-cover"
-                              />
-                              <div className="absolute top-2 left-2 bg-[#0F1B2A]/80 text-white text-[10px] cp-mono px-2 py-0.5 rounded backdrop-blur-xs">
-                                YOLOv11: {(ticket.visionConfidence * 100).toFixed(1)}% Confidence
+                            <span className="cp-mono text-sm font-bold text-[#0F1B2A] inline-flex items-center gap-1 tabular-nums">
+                              <Clock className="w-3.5 h-3.5 text-[#1F4FE0]" strokeWidth={1.75} />
+                              Within {ticket.slaHoursRemaining} hrs
+                            </span>
+                          </div>
+
+                          {ticket.stage === 'Verification Uploaded' ? (
+                            <button
+                              type="button"
+                              onClick={() => setExpandedTicketId(isExpanded ? null : ticket.id)}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E9E6A] px-3.5 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#178257] transition-colors cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} />
+                              <span>Check Repair Photo &amp; Confirm</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setExpandedTicketId(isExpanded ? null : ticket.id)}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDE3EA] bg-white px-3.5 py-2 text-sm font-semibold text-[#1F4FE0] hover:bg-[#F5F7FA] transition-colors cursor-pointer"
+                            >
+                              <span>{isExpanded ? 'Hide Details' : 'View Details & Timeline'}</span>
+                              {isExpanded ? (
+                                <ChevronUp className="w-4 h-4" strokeWidth={1.75} />
+                              ) : (
+                                <ChevronDown className="w-4 h-4" strokeWidth={1.75} />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-[#E3E8EE] bg-[#F5F7FA] p-3.5 space-y-3">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                          {MILESTONES.map((label, idx) => {
+                            const done = idx <= stageInfo.milestone;
+                            const current = idx === stageInfo.milestone;
+                            return (
+                              <div key={label} className="flex items-center gap-2">
+                                <CheckCircle2
+                                  className={`w-4 h-4 shrink-0 ${
+                                    done ? 'text-[#1E9E6A]' : 'text-[#CBD3DD]'
+                                  }`}
+                                  strokeWidth={1.75}
+                                />
+                                <span
+                                  className={`text-xs ${
+                                    current
+                                      ? 'font-bold text-[#0F1B2A]'
+                                      : done
+                                      ? 'font-medium text-[#44546A]'
+                                      : 'font-medium text-[#7A8999]'
+                                  }`}
+                                >
+                                  {label}
+                                </span>
                               </div>
+                            );
+                          })}
+                        </div>
+                        <p className="text-xs text-[#44546A] pt-2 border-t border-[#E3E8EE]">
+                          <strong className="text-[#0F1B2A]">Current Update:</strong> {stageInfo.summary}
+                        </p>
+                      </div>
+                    </div>
+
+                    {isExpanded && (
+                      <div className="p-4 sm:p-5 border-t border-[#E3E8EE] bg-[#F5F7FA] space-y-5">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                          <div className="rounded-xl border border-[#DDE3EA] bg-white p-4 space-y-3">
+                            <h5 className="text-sm font-bold text-[#0F1B2A]">Your Original Report</h5>
+                            <EvidencePhotoGallery
+                              images={ticket.imageUrls?.length ? ticket.imageUrls : [photoUrl]}
+                              altPrefix={ticket.category}
+                            />
+                            <div className="flex flex-wrap items-center gap-3 text-xs text-[#44546A]">
+                              <span className="inline-flex items-center gap-1">
+                                <MapPin className="w-3.5 h-3.5 text-[#1F4FE0]" strokeWidth={1.75} />
+                                {ticket.ward}
+                              </span>
+                              <span className="inline-flex items-center gap-1 cp-mono tabular-nums">
+                                <Calendar className="w-3.5 h-3.5 text-[#5B6B7C]" strokeWidth={1.75} />
+                                {new Date(ticket.createdAt).toLocaleDateString()}
+                              </span>
                             </div>
-                            <p className="text-xs text-[#44546A] leading-relaxed">
+                            <p className="text-sm text-[#44546A] leading-relaxed">
                               {ticket.description}
                             </p>
                           </div>
 
-                          {/* Right: Side-by-Side Verification or Audit Log */}
-                          <div className="space-y-3">
-                            <span className="text-xs font-bold text-[#0F1B2A] block">
-                              {isResolvedOrVerified
-                                ? 'Before vs. After Repair Verification'
-                                : 'Latest Audit Trail Entry'}
-                            </span>
+                          <div className="space-y-4">
+                            <div className="rounded-xl border border-[#DDE3EA] bg-white p-4 space-y-2">
+                              <h5 className="text-sm font-bold text-[#0F1B2A]">
+                                Assigned Municipal Team
+                              </h5>
+                              <div className="flex items-center gap-2.5 text-sm text-[#0F1B2A]">
+                                <Building2 className="w-4 h-4 text-[#1F4FE0] shrink-0" strokeWidth={1.75} />
+                                <span className="font-semibold">{ticket.department}</span>
+                              </div>
+                              <p className="text-xs text-[#44546A]">
+                                Status: {stageInfo.label} • {stageInfo.summary}
+                              </p>
+                            </div>
 
-                            {isResolvedOrVerified ? (
-                              <div className="space-y-2">
-                                <div className="grid grid-cols-2 gap-2">
-                                  <div className="h-32 rounded-lg border border-[#E3E8EE] overflow-hidden relative">
-                                    <img src={ticket.imageUrl} alt="Before" className="w-full h-full object-cover" />
-                                    <span className="absolute bottom-1 left-1 bg-black/70 text-white text-[9px] px-1.5 py-0.5 rounded">
-                                      Before
+                            {showComparison && (
+                              <div className="rounded-xl border border-emerald-200 bg-white p-4 space-y-3">
+                                <div className="flex items-center justify-between gap-2">
+                                  <h5 className="text-sm font-bold text-[#0F1B2A]">
+                                    Before vs. After Repair Comparison
+                                  </h5>
+                                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-[#1E9E6A]">
+                                    Repair photo verified by system check
+                                  </span>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-3">
+                                  <div className="space-y-1">
+                                    <div className="h-32 rounded-lg border border-[#E3E8EE] overflow-hidden">
+                                      <img
+                                        src={photoUrl}
+                                        alt="Before Repair"
+                                        className="w-full h-full object-cover"
+                                      />
+                                    </div>
+                                    <span className="text-xs font-medium text-[#44546A] block">
+                                      Your Photo (Before)
                                     </span>
                                   </div>
-                                  <div className="h-32 rounded-lg border border-emerald-200 overflow-hidden relative">
-                                    <img
-                                      src={
-                                        ticket.afterImageUrl ||
-                                        'https://images.unsplash.com/photo-1541888946425-d0fbb1861564?auto=format&fit=crop&w=800&q=80'
-                                      }
-                                      alt="After Verification"
-                                      className="w-full h-full object-cover"
-                                    />
-                                    <span className="absolute bottom-1 left-1 bg-emerald-700 text-white text-[9px] px-1.5 py-0.5 rounded">
-                                      After Repair
+
+                                  <div className="space-y-1">
+                                    <div className="h-32 rounded-lg border border-emerald-200 overflow-hidden">
+                                      <img
+                                        src={afterUrl}
+                                        alt="After Repair"
+                                        className="w-full h-full object-cover"
+                                      />
+                                    </div>
+                                    <span className="text-xs font-medium text-[#1E9E6A] block">
+                                      Crew Photo (After Repair)
                                     </span>
                                   </div>
                                 </div>
 
-                                <div className="flex items-center justify-between text-xs p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
-                                  <span className="font-semibold">SSIM Proof Match: 94.2%</span>
+                                {ticket.stage !== 'Resolved' && ticket.stage !== 'Closed' && (
                                   <button
                                     type="button"
-                                    onClick={() => alert(`Verification confirmed for ticket ${ticket.id}.`)}
-                                    className="px-2.5 py-1 rounded bg-[#1E9E6A] text-white text-xs font-semibold cursor-pointer"
+                                    onClick={handleConfirmFixed}
+                                    className="w-full py-2.5 rounded-lg bg-[#1E9E6A] text-white text-sm font-semibold hover:bg-[#178257] transition-colors cursor-pointer"
                                   >
-                                    Verify Resolution
+                                    Confirm Issue is Fixed
                                   </button>
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="rounded-xl border border-[#E3E8EE] bg-[#F5F7FA] p-4 space-y-2 text-xs">
-                                <div className="flex items-center justify-between text-[11px] text-[#7A8999]">
-                                  <span className="cp-mono">
-                                    {ticket.auditLogs[ticket.auditLogs.length - 1]?.timestamp || ticket.createdAt}
-                                  </span>
-                                  <span className="font-semibold text-[#0F1B2A]">
-                                    {ticket.auditLogs[ticket.auditLogs.length - 1]?.actor || 'Municipal System'}
-                                  </span>
-                                </div>
-                                <p className="text-[#44546A] leading-relaxed">
-                                  {ticket.auditLogs[ticket.auditLogs.length - 1]?.reason ||
-                                    'Awaiting field inspection team dispatch for physical site verification.'}
-                                </p>
-                                <div className="pt-2 border-t border-[#E3E8EE] flex items-center justify-between text-[11px] text-[#5B6B7C]">
-                                  <span>Multimodal Fusion Score:</span>
-                                  <span className="cp-mono font-bold text-[#1F4FE0]">
-                                    {(ticket.fusionScore * 100).toFixed(1)}%
-                                  </span>
-                                </div>
+                                )}
                               </div>
                             )}
+
+                            <div className="rounded-xl border border-[#DDE3EA] bg-white p-4 space-y-3">
+                              <h5 className="text-sm font-bold text-[#0F1B2A]">
+                                Step-by-Step Activity History
+                              </h5>
+                              <div className="space-y-2.5">
+                                {ticket.auditLogs.map((log, i) => (
+                                  <div
+                                    key={`${log.timestamp}-${i}`}
+                                    className="flex items-start gap-2.5 text-xs"
+                                  >
+                                    <span className="mt-1.5 h-2 w-2 rounded-full bg-[#1F4FE0] shrink-0" />
+                                    <div className="space-y-0.5">
+                                      <p className="font-semibold text-[#0F1B2A]">
+                                        {STAGE_META[log.newValue as TicketStage]?.label || log.newValue}
+                                      </p>
+                                      <p className="text-[#44546A]">{log.reason}</p>
+                                      <p className="cp-mono text-[11px] text-[#5B6B7C] tabular-nums">
+                                        {new Date(log.timestamp).toLocaleString()}
+                                      </p>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
                           </div>
                         </div>
                       </div>

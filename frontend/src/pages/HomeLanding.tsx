@@ -14,7 +14,7 @@ export interface HomeLandingProps {
   onSelectPortal?: (portal: PortalKey) => void;
 }
 
-/* ---------- small inline icons (no emoji, no extra dependency) ---------- */
+/* ---------- small inline icons (no emoji, no ssssextra dependency0\) this is home ---------- */
 const stroke = {
   fill: 'none',
   stroke: 'currentColor',
@@ -484,15 +484,15 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
                 </button>
               </div>
             ) : (
-            <button
-              onClick={() => {
-                setPendingPortal(null);
-                setAuthModalOpen(true);
-              }}
-              className={`rounded-lg border border-[#0F1B2A]/25 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0F1B2A] hover:border-[#0F1B2A] hover:bg-[#F5F7FA] transition-colors cursor-pointer ${focus}`}
-            >
-              Sign in
-            </button>
+              <button
+                onClick={() => {
+                  setPendingPortal(null);
+                  setAuthModalOpen(true);
+                }}
+                className={`rounded-lg border border-[#0F1B2A]/25 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0F1B2A] hover:border-[#0F1B2A] hover:bg-[#F5F7FA] transition-colors cursor-pointer ${focus}`}
+              >
+                Sign in
+              </button>
             )}
 
             <button

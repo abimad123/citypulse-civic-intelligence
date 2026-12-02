@@ -79,6 +79,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <CitizenPortal
             complaints={complaints}
             onAddComplaint={onAddComplaint}
+            onUpdateComplaint={onUpdateComplaint}
             userName={user?.name}
             userWard={user?.ward}
             userPhone={user?.phone}

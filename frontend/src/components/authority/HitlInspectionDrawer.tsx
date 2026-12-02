@@ -18,6 +18,7 @@ import type {
 } from '../../types/civic';
 import { WARD_CONFIG } from '../../types/civic';
 import { dispatchFieldCrew, submitHitlDecision } from '../../services/api';
+import { EvidencePhotoGallery } from '../common/EvidencePhotoGallery';
 
 export interface HitlInspectionDrawerProps {
   complaint: CivicComplaint | null;
@@ -87,7 +88,6 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
   officerBadgeId = 'MC-OFF-08',
 }) => {
   const [photoMode, setPhotoMode] = useState<'original' | 'box' | 'heatmap'>('box');
-  const [imgError, setImgError] = useState(false);
   const [decisionMode, setDecisionMode] = useState<'confirm' | 'override'>('confirm');
   const [editCategory, setEditCategory] = useState<CivicCategory>('Pothole');
   const [editDepartment, setEditDepartment] = useState<Department>('Roads & Public Works');
@@ -100,7 +100,6 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
 
   useEffect(() => {
     if (complaint) {
-      setImgError(false);
       setPhotoMode('box');
       setDecisionMode('confirm');
       setEditCategory(complaint.category);
@@ -116,7 +115,7 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
 
   const fallbackUrl = FALLBACK_IMAGES[complaint.category] || FALLBACK_IMAGES.Pothole;
   const resolvedPhotoUrl =
-    !imgError && complaint.imageUrl && !complaint.imageUrl.includes('key=***')
+    complaint.imageUrl && !complaint.imageUrl.includes('key=***')
       ? complaint.imageUrl
       : fallbackUrl;
 
@@ -124,6 +123,25 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
   const nlpPct = Math.round(complaint.nlpConfidence * 100);
   const fusionPct = Math.round(complaint.fusionScore * 100);
   const isVerifiedReady = complaint.stage === 'Authority Verified';
+
+  const visionOverlay =
+    photoMode === 'box' ? (
+      <div className="absolute inset-0 pointer-events-none">
+        <div className="absolute left-[18%] top-[24%] w-[52%] h-[48%] border-2 border-[#1F4FE0] rounded-lg bg-[#1F4FE0]/10">
+          <span className="inline-flex items-center gap-1.5 -mt-7 bg-[#1F4FE0] text-white px-2.5 py-1 rounded-md text-xs font-mono font-semibold tabular-nums">
+            {complaint.category} {visionPct}%
+          </span>
+        </div>
+      </div>
+    ) : photoMode === 'heatmap' ? (
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(circle at 44% 48%, rgba(194, 59, 34, 0.55) 0%, rgba(217, 119, 6, 0.35) 32%, rgba(31, 79, 224, 0.15) 64%, rgba(15, 27, 42, 0.05) 100%)',
+        }}
+      />
+    ) : null;
 
   const handleSaveApproval = async () => {
     setIsSaving(true);
@@ -239,34 +257,13 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
             </div>
           </div>
 
-          <div className="relative aspect-[16/10] w-full rounded-xl border border-[#DDE3EA] bg-[#F5F7FA] overflow-hidden">
-            <img
-              src={resolvedPhotoUrl}
-              alt={complaint.title}
-              onError={() => setImgError(true)}
-              className="w-full h-full object-cover"
-            />
-
-            {photoMode === 'box' && (
-              <div className="absolute inset-0 pointer-events-none">
-                <div className="absolute left-[18%] top-[24%] w-[52%] h-[48%] border-2 border-[#1F4FE0] rounded-lg bg-[#1F4FE0]/10">
-                  <span className="inline-flex items-center gap-1.5 -mt-7 bg-[#1F4FE0] text-white px-2.5 py-1 rounded-md text-xs font-mono font-semibold tabular-nums">
-                    {complaint.category} {visionPct}%
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {photoMode === 'heatmap' && (
-              <div
-                className="absolute inset-0 pointer-events-none"
-                style={{
-                  background:
-                    'radial-gradient(circle at 44% 48%, rgba(194, 59, 34, 0.55) 0%, rgba(217, 119, 6, 0.35) 32%, rgba(31, 79, 224, 0.15) 64%, rgba(15, 27, 42, 0.05) 100%)',
-                }}
-              />
-            )}
-          </div>
+          <EvidencePhotoGallery
+            images={
+              complaint.imageUrls?.length ? complaint.imageUrls : [resolvedPhotoUrl]
+            }
+            altPrefix={complaint.category}
+            overlay={visionOverlay}
+          />
 
           <div className="rounded-xl border border-[#E3E8EE] bg-[#F5F7FA] p-4 space-y-3">
             <p className="text-sm text-[#0F1B2A] leading-relaxed">

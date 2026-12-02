@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import type { AuditLogEntry, CivicCategory, CivicComplaint, PriorityTier } from '../../types/civic';
+import { EvidencePhotoGallery } from '../common/EvidencePhotoGallery';
 
 export interface FieldExecutionDrawerProps {
   complaint: CivicComplaint | null;
@@ -174,9 +175,10 @@ export const FieldExecutionDrawer: React.FC<FieldExecutionDrawerProps> = ({
           <h3 className="text-[15px] font-bold text-[#0F1B2A]">
             Step 1 — Site Inspection & Before Photo
           </h3>
-          <div className="aspect-[16/10] w-full rounded-xl border border-[#DDE3EA] bg-[#F5F7FA] overflow-hidden">
-            <img src={beforeUrl} alt={complaint.title} className="w-full h-full object-cover" />
-          </div>
+          <EvidencePhotoGallery
+            images={complaint.imageUrls?.length ? complaint.imageUrls : [beforeUrl]}
+            altPrefix={complaint.category}
+          />
           <div className="rounded-xl border border-[#E3E8EE] bg-[#F5F7FA] p-4 text-sm text-[#0F1B2A]">
             {complaint.description}
           </div>
