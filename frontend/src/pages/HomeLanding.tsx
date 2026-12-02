@@ -6,8 +6,8 @@ import { useAuth } from '../context/AuthContext';
 import { AuthModal } from '../components/auth/AuthModal';
 import { CityPulseLogo } from '../components/common/CityPulseLogo';
 import { Construction, Droplets, Lightbulb, Trash2, Waves } from 'lucide-react';
-import { RepairScene, ReportScene, ReviewScene } from '../components/home/CivicJourneyScenes';
 import { IndiaCivicNetwork3D } from '../components/landing/IndiaCivicNetwork3D';
+import { WorkflowRoleDioramas3D } from '../components/landing/WorkflowRoleDioramas3D';
 import './homeLanding.css';
 
 export type PortalKey = 'authority' | 'map' | 'citizen' | 'worker';
@@ -801,18 +801,18 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
           <p>Clear handoffs make the work easier to follow—from the person who notices an issue to the local team that can respond.</p>
         </div>
         <div className="journey-grid">
-          <article className="journey-card journey-report">
-            <div className="journey-art"><ReportScene /></div>
-            <div className="journey-copy"><span>01 / RESIDENT</span><h3>Show what’s happening.</h3><p>Describe the problem, add a photo or voice note, and share where it is.</p></div>
-          </article>
-          <article className="journey-card journey-review">
-            <div className="journey-art"><ReviewScene /></div>
-            <div className="journey-copy"><span>02 / CITY TEAM</span><h3>Get it to the right desk.</h3><p>Municipal staff review the details, adjust the classification, and assign the work.</p></div>
-          </article>
-          <article className="journey-card journey-repair">
-            <div className="journey-art"><RepairScene /></div>
-            <div className="journey-copy"><span>03 / FIELD CREW</span><h3>Bring the fix into view.</h3><p>Crews update progress and add completion evidence for the report to move forward.</p></div>
-          </article>
+          <button type="button" className="journey-card journey-report" aria-label="Open resident workspace" onClick={() => navigateTo('citizen')}>
+            <span className="journey-art"><WorkflowRoleDioramas3D role="resident" /></span>
+            <span className="journey-copy"><span>01 / RESIDENT</span><span className="journey-title">Show what’s happening.</span><span className="journey-description">Describe the problem, add a photo or voice note, and share where it is.</span></span>
+          </button>
+          <button type="button" className="journey-card journey-review" aria-label="Open city team workspace" onClick={() => navigateTo('authority')}>
+            <span className="journey-art"><WorkflowRoleDioramas3D role="city-team" /></span>
+            <span className="journey-copy"><span>02 / CITY TEAM</span><span className="journey-title">Get it to the right desk.</span><span className="journey-description">Municipal staff review the details, adjust the classification, and assign the work.</span></span>
+          </button>
+          <button type="button" className="journey-card journey-repair" aria-label="Open field crew workspace" onClick={() => navigateTo('worker')}>
+            <span className="journey-art"><WorkflowRoleDioramas3D role="field-crew" /></span>
+            <span className="journey-copy"><span>03 / FIELD CREW</span><span className="journey-title">Bring the fix into view.</span><span className="journey-description">Crews update progress and add completion evidence for the report to move forward.</span></span>
+          </button>
         </div>
       </section>
 
@@ -994,48 +994,49 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
       <footer className="city-footer">
         <div className="city-footer-inner">
           <section className="footer-cta" aria-labelledby="footer-cta-title">
-            <div>
-              <p className="section-kicker"><span>04</span> THE NEXT STEP STARTS HERE</p>
-              <h2 id="footer-cta-title">Better cities begin<br /><em>with being heard.</em></h2>
-              <p>Report a civic issue, follow a repair, or see how CityPulse helps local teams coordinate the work.</p>
+            <div className="footer-cta-copy">
+              <p className="footer-eyebrow"><span>04</span> <span>• CIVIC INFRASTRUCTURE PLATFORM</span></p>
+              <h2 id="footer-cta-title">Better cities begin<br />with being heard.</h2>
+              <p>Report street-level issues in seconds, verify AI triage with full auditability, and track field repairs from dispatch to proof.</p>
             </div>
             <div className="footer-cta-actions">
-              <button onClick={roleConfig.heroPrimaryAction} className={`footer-primary ${focus}`}>{roleConfig.heroPrimaryLabel}<Chevron /></button>
-              <button onClick={roleConfig.heroSecondaryAction} className={`footer-secondary ${focus}`}>{roleConfig.heroSecondaryLabel}</button>
+              <button onClick={() => navigateTo('citizen')} className={`footer-primary ${focus}`}>Report an Issue <span aria-hidden="true">→</span></button>
+              <button onClick={() => navigateTo('authority')} className={`footer-secondary ${focus}`}>Open Command Center</button>
             </div>
-            <span className="footer-cta-orbit" aria-hidden="true">✳</span>
           </section>
+
+          <div className="footer-wordmark">
+            <a href="#main-content" className="footer-brand-mark" aria-label="CityPulse AI home"><CityPulseLogo size={52} /><span>CityPulse AI</span></a>
+            <span className="footer-mission-badge">SMART CITIES MISSION <span aria-hidden="true">•</span> INDIA</span>
+          </div>
 
           <div className="footer-main">
             <div className="footer-brand">
-              <a href="#main-content" className="footer-brand-mark" aria-label="CityPulse home"><CityPulseLogo size={38} /><span>CityPulse</span></a>
-              <p>A clearer civic journey, built around the people who report, review, and repair everyday issues.</p>
-              <span className="footer-country-tag"><i /> Designed for cities across India</span>
+              <h3>CityPulse AI</h3>
+              <p>Multimodal civic issue detection, Human-in-the-Loop municipal triage, and verified field resolution across Indian wards.</p>
+              <span className="footer-country-tag"><i /> DPDP Act 2023 Compliant • Audit Logging Active</span>
             </div>
 
-            <nav className="footer-column" aria-label="Explore CityPulse">
-              <h3>Explore</h3>
-              <a href="#issues">Issue categories</a>
-              <a href="#workspaces">Workspaces</a>
-              <a href="#pipeline">How it works</a>
+            <nav className="footer-column footer-platform" aria-label="Platform">
+              <h3>Platform</h3>
+              <a href="#issues">Issue Categories</a>
+              <a href="#journey-title">How It Works</a>
+              <a href="#pipeline">AI Triage Pipeline</a>
+              <a href="#workspaces">System Architecture</a>
             </nav>
 
-            <nav className="footer-column" aria-label="CityPulse workspaces">
-              <h3>Workspaces</h3>
-              {roleConfig.footerLinks.map((link) => <button key={link.label} onClick={link.onClick}>{link.label}<Chevron /></button>)}
+            <nav className="footer-column footer-portals" aria-label="Portals">
+              <h3>Portals</h3>
+              <button onClick={() => navigateTo('citizen')}>Citizen Portal <span>/citizen</span></button>
+              <button onClick={() => navigateTo('authority')}>Authority Command <span>/authority</span></button>
+              <button onClick={() => navigateTo('map')}>GIS Hotspot Map <span>/authority/map</span></button>
+              <button onClick={() => navigateTo('worker')}>Field Crew App <span>/worker</span></button>
             </nav>
-
-            <div className="footer-column footer-india-column">
-              <h3>Across India</h3>
-              <p>Local needs differ from one neighbourhood to the next. CityPulse is shaped around wards, departments, and municipal workflows.</p>
-              <div className="footer-city-tags"><span>North</span><span>South</span><span>East</span><span>West</span><span>Central</span></div>
-            </div>
           </div>
 
           <div className="footer-bottom">
-            <span>© {new Date().getFullYear()} CityPulse</span>
-            <span>Made for the people who make cities work.</span>
-            <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className={focus}>Back to top <span aria-hidden="true">↑</span></button>
+            <span>© 2026 CityPulse AI <i aria-hidden="true">•</i> Urban Civic Intelligence</span>
+            <button onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })} className={focus}>Back to Top <span aria-hidden="true">↑</span></button>
           </div>
         </div>
       </footer>
