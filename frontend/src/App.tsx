@@ -288,6 +288,8 @@ const PortalView: React.FC<PortalViewProps> = ({
       onNavigateWorkerSubRoute={(sub) => {
         if (sub === 'completed') {
           navigate('/worker/completed');
+        } else if (sub === 'profile') {
+          navigate('/worker/profile');
         } else {
           navigate('/worker');
         }
@@ -399,6 +401,18 @@ function App() {
                 onUpdateComplaint={handleUpdateComplaint}
                 forcedPortal="worker"
                 workerSubRoute="completed"
+              />
+            }
+          />
+          <Route
+            path="/worker/profile"
+            element={
+              <PortalView
+                complaints={complaints}
+                onAddComplaint={handleAddComplaint}
+                onUpdateComplaint={handleUpdateComplaint}
+                forcedPortal="worker"
+                workerSubRoute="profile"
               />
             }
           />

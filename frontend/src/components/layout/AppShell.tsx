@@ -23,12 +23,13 @@ import { CitizenProfile } from '../../pages/CitizenProfile';
 import { AuthorityDashboard } from '../../pages/AuthorityDashboard';
 import { AuthorityProfile } from '../../pages/AuthorityProfile';
 import { FieldWorkerPortal } from '../../pages/FieldWorkerPortal';
+import { WorkerProfile } from '../../pages/WorkerProfile';
 import { GisHotspotMap } from '../../pages/GisHotspotMap';
 import { CityPulseLogo } from '../common/CityPulseLogo';
 
 export type TabKey = 'authority' | 'map' | 'citizen' | 'worker';
 export type CitizenSubRoute = 'report' | 'submission' | 'profile';
-export type WorkerSubRoute = 'queue' | 'completed';
+export type WorkerSubRoute = 'queue' | 'completed' | 'profile';
 export type AuthoritySubRoute = 'dashboard' | 'profile';
 
 interface AppShellProps {
@@ -128,6 +129,9 @@ export const AppShell: React.FC<AppShellProps> = ({
           />
         );
       case 'worker':
+        if (workerSubRoute === 'profile') {
+          return <WorkerProfile complaints={complaints} />;
+        }
         return (
           <FieldWorkerPortal
             complaints={complaints}
@@ -136,6 +140,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             crewBadgeId={user?.badgeId}
             crewDepartment={user?.department}
             defaultTab={workerSubRoute === 'completed' ? 'completed' : 'assigned'}
+            initialFilter={workerSubRoute === 'completed' ? 'Completed' : 'Assigned'}
           />
         );
       default:
@@ -304,6 +309,16 @@ export const AppShell: React.FC<AppShellProps> = ({
                   </div>
                   {!isCollapsed && workerSubRoute === 'completed' && <span className="h-1.5 w-1.5 rounded-full bg-[#1F4FE0]" />}
                 </button>
+                <button
+                  onClick={() => onNavigateWorkerSubRoute?.('profile')}
+                  className={`w-full flex items-center ${isCollapsed ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-xs font-semibold ${workerSubRoute === 'profile' ? 'bg-[#F5F7FA] text-[#0F1B2A] border border-[#DDE3EA] shadow-2xs' : 'text-[#44546A] hover:bg-[#F5F7FA]/70 hover:text-[#0F1B2A]'}`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className={workerSubRoute === 'profile' ? 'text-[#1F4FE0]' : 'text-[#7A8999]'}><UserCheck className="w-4 h-4" strokeWidth={1.75} /></span>
+                    {!isCollapsed && <span>Crew Profile</span>}
+                  </div>
+                  {!isCollapsed && workerSubRoute === 'profile' && <span className="h-1.5 w-1.5 rounded-full bg-[#1F4FE0]" />}
+                </button>
               </div>
             ) : (
               <div className="space-y-1">
@@ -457,6 +472,12 @@ export const AppShell: React.FC<AppShellProps> = ({
                     >
                       <div className="flex items-center gap-2.5"><CheckCircle2 className="w-4 h-4 text-[#1F4FE0]" strokeWidth={1.75} /><span>Completed Jobs</span></div>
                     </button>
+                    <button
+                      onClick={() => handleNavigate(() => onNavigateWorkerSubRoute?.('profile'))}
+                      className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-semibold ${workerSubRoute === 'profile' ? 'bg-[#F5F7FA] text-[#0F1B2A]' : 'text-[#44546A] hover:bg-[#F5F7FA] hover:text-[#0F1B2A]'}`}
+                    >
+                      <div className="flex items-center gap-2.5"><UserCheck className="w-4 h-4 text-[#1F4FE0]" strokeWidth={1.75} /><span>Crew Profile</span></div>
+                    </button>
                   </div>
                 ) : (
                   <div className="space-y-1">
@@ -557,6 +578,13 @@ export const AppShell: React.FC<AppShellProps> = ({
             >
               <CheckCircle2 className="w-5 h-5" strokeWidth={1.75} />
               <span className="text-xs">Completed</span>
+            </button>
+            <button
+              onClick={() => handleNavigate(() => onNavigateWorkerSubRoute?.('profile'))}
+              className={`flex flex-col items-center ${workerSubRoute === 'profile' ? 'text-[#1F4FE0]' : 'text-[#5B6B7C] hover:text-[#0F1B2A]'}`}
+            >
+              <UserCheck className="w-5 h-5" strokeWidth={1.75} />
+              <span className="text-xs">Profile</span>
             </button>
           </>
         ) : (

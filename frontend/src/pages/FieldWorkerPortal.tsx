@@ -21,6 +21,7 @@ export interface FieldWorkerPortalProps {
   crewBadgeId?: string;
   crewDepartment?: string;
   defaultTab?: 'assigned' | 'completed';
+  initialFilter?: 'Assigned' | 'Completed';
 }
 
 type WorkerTab = 'assigned' | 'urgent_p1' | 'in_progress' | 'completed';
@@ -70,47 +71,59 @@ export const FieldWorkerPortal: React.FC<FieldWorkerPortalProps> = ({
   crewBadgeId = 'CREW-RD-04',
   crewDepartment = 'Roads & Public Works',
   defaultTab = 'assigned',
+  initialFilter,
 }) => {
-  const [activeTab, setActiveTab] = useState<WorkerTab>(defaultTab);
+  const isArchiveMode = initialFilter === 'Completed' || defaultTab === 'completed';
+  const [activeTab, setActiveTab] = useState<WorkerTab>(
+    isArchiveMode ? 'completed' : 'assigned'
+  );
   const [search, setSearch] = useState('');
   const [gpsActive, setGpsActive] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {
-    setActiveTab(defaultTab);
-  }, [defaultTab]);
+  setActiveTab(isArchiveMode ? 'completed' : 'assigned');
+}, [isArchiveMode]);
 
-  const selectedTicket = useMemo(
-    () => complaints.find((c) => c.id === selectedId) ?? null,
-    [complaints, selectedId]
-  );
+const selectedTicket = useMemo(
+  () => complaints.find((c) => c.id === selectedId) ?? null,
+  [complaints, selectedId]
+);
 
-  const metrics = useMemo(() => {
-    const readyToStart = complaints.filter(
-      (c) => c.stage === 'Authority Verified' || c.stage === 'Assigned to Field'
-    ).length;
-    const urgentP1 = complaints.filter(
-      (c) =>
-        c.priority === 'P1 Critical' &&
-        c.stage !== 'Verification Uploaded' &&
-        c.stage !== 'Resolved' &&
-        c.stage !== 'Closed'
-    ).length;
-    const inProgress = complaints.filter((c) => c.stage === 'In Progress').length;
-    const completed = complaints.filter(
-      (c) =>
-        c.stage === 'Verification Uploaded' ||
-        c.stage === 'Resolved' ||
-        c.stage === 'Closed'
-    ).length;
-    const assignedTotal = readyToStart + inProgress;
-    return { readyToStart, urgentP1, inProgress, completed, assignedTotal };
-  }, [complaints]);
+const metrics = useMemo(() => {
+  const readyToStart = complaints.filter(
+    (c) => c.stage === 'Authority Verified' || c.stage === 'Assigned to Field'
+  ).length;
+  const urgentP1 = complaints.filter(
+    (c) =>
+      c.priority === 'P1 Critical' &&
+      c.stage !== 'Verification Uploaded' &&
+      c.stage !== 'Resolved' &&
+      c.stage !== 'Closed'
+  ).length;
+  const inProgress = complaints.filter((c) => c.stage === 'In Progress').length;
+  const completed = complaints.filter(
+    (c) =>
+      c.stage === 'Verification Uploaded' ||
+      c.stage === 'Resolved' ||
+      c.stage === 'Closed'
+  ).length;
+  const assignedTotal = readyToStart + inProgress;
+  return { readyToStart, urgentP1, inProgress, completed, assignedTotal };
+}, [complaints]);
 
-  const filteredTasks = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const list = complaints.filter((c) => {
-      if (activeTab === 'assigned') {
+const filteredTasks = useMemo(() => {
+  const q = search.trim().toLowerCase();
+  const list = complaints.filter((c) => {
+      if (isArchiveMode || activeTab === 'completed') {
+        if (
+          c.stage !== 'Verification Uploaded' &&
+          c.stage !== 'Resolved' &&
+          c.stage !== 'Closed'
+        ) {
+          return false;
+        }
+      } else if (activeTab === 'assigned') {
         if (
           c.stage !== 'Authority Verified' &&
           c.stage !== 'Assigned to Field' &&
@@ -129,14 +142,6 @@ export const FieldWorkerPortal: React.FC<FieldWorkerPortalProps> = ({
         }
       } else if (activeTab === 'in_progress') {
         if (c.stage !== 'In Progress') return false;
-      } else if (activeTab === 'completed') {
-        if (
-          c.stage !== 'Verification Uploaded' &&
-          c.stage !== 'Resolved' &&
-          c.stage !== 'Closed'
-        ) {
-          return false;
-        }
       }
 
       if (q) {
@@ -146,51 +151,20 @@ export const FieldWorkerPortal: React.FC<FieldWorkerPortalProps> = ({
       return true;
     });
 
-    return [...list].sort((a, b) => {
-      const rankDiff = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
-      if (rankDiff !== 0) return rankDiff;
-      return a.slaHoursRemaining - b.slaHoursRemaining;
-    });
-  }, [complaints, activeTab, search]);
+  return [...list].sort((a, b) => {
+    const rankDiff = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
+    if (rankDiff !== 0) return rankDiff;
+    return a.slaHoursRemaining - b.slaHoursRemaining;
+  });
+  }, [complaints, activeTab, isArchiveMode, search]);
 
-  const getThumbUrl = (c: CivicComplaint) => {
-    if (c.imageUrl && !c.imageUrl.includes('key=***')) return c.imageUrl;
-    return FALLBACK_THUMBS[c.category] || FALLBACK_THUMBS.Pothole;
-  };
+const getThumbUrl = (c: CivicComplaint) => {
+  if (c.imageUrl && !c.imageUrl.includes('key=***')) return c.imageUrl;
+  return FALLBACK_THUMBS[c.category] || FALLBACK_THUMBS.Pothole;
+};
 
-  const renderAction = (c: CivicComplaint) => {
-    if (c.stage === 'Authority Verified' || c.stage === 'Assigned to Field') {
-      return (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setSelectedId(c.id);
-          }}
-          className="min-h-[40px] px-4 rounded-lg bg-[#0F1B2A] text-white text-sm font-semibold hover:bg-[#1F4FE0] transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-        >
-          <span>Start &amp; Inspect</span>
-          <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
-        </button>
-      );
-    }
-
-    if (c.stage === 'In Progress') {
-      return (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setSelectedId(c.id);
-          }}
-          className="min-h-[40px] px-4 rounded-lg bg-[#1F4FE0] text-white text-sm font-semibold hover:bg-[#1840B8] transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-        >
-          <span>Upload Proof</span>
-          <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
-        </button>
-      );
-    }
-
+const renderAction = (c: CivicComplaint) => {
+  if (c.stage === 'Authority Verified' || c.stage === 'Assigned to Field') {
     return (
       <button
         type="button"
@@ -198,47 +172,78 @@ export const FieldWorkerPortal: React.FC<FieldWorkerPortalProps> = ({
           e.stopPropagation();
           setSelectedId(c.id);
         }}
-        className="min-h-[40px] px-4 rounded-lg border border-[#DDE3EA] bg-white text-[#0F1B2A] text-sm font-semibold hover:bg-[#F5F7FA] transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+        className="min-h-[40px] px-3.5 rounded-lg bg-[#0F1B2A] text-white text-sm font-semibold hover:bg-[#1F4FE0] transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
       >
-        <span>View Proof</span>
+        <span>Start &amp; Inspect</span>
+        <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
       </button>
     );
-  };
+  }
 
-  const tabs: { key: WorkerTab; label: string; count: number; badgeTone: string }[] = [
-    {
-      key: 'assigned',
-      label: 'Assigned Queue',
-      count: metrics.assignedTotal,
-      badgeTone: 'bg-[#0F1B2A] text-white',
-    },
-    {
-      key: 'urgent_p1',
-      label: 'Urgent P1',
-      count: metrics.urgentP1,
-      badgeTone: 'bg-[#C23B22] text-white',
-    },
-    {
-      key: 'in_progress',
-      label: 'In Progress',
-      count: metrics.inProgress,
-      badgeTone: 'bg-[#1F4FE0] text-white',
-    },
-    {
-      key: 'completed',
-      label: 'Completed',
-      count: metrics.completed,
-      badgeTone: 'bg-[#E3E8EE] text-[#0F1B2A]',
-    },
-  ];
+  if (c.stage === 'In Progress') {
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          setSelectedId(c.id);
+        }}
+        className="min-h-[40px] px-3.5 rounded-lg bg-[#1F4FE0] text-white text-sm font-semibold hover:bg-[#1840B8] transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+      >
+        <span>Upload Proof</span>
+        <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
+      </button>
+    );
+  }
 
   return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        setSelectedId(c.id);
+      }}
+      className="min-h-[40px] px-3.5 rounded-lg border border-[#DDE3EA] bg-white text-[#0F1B2A] text-sm font-semibold hover:bg-[#F5F7FA] transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+    >
+      <span>View Proof</span>
+    </button>
+  );
+};
+
+const tabs: { key: WorkerTab; label: string; count: number; badgeTone: string }[] = [
+  {
+    key: 'assigned',
+    label: 'Assigned Queue',
+    count: metrics.assignedTotal,
+    badgeTone: 'bg-[#0F1B2A] text-white',
+  },
+  {
+    key: 'urgent_p1',
+    label: 'Urgent P1',
+    count: metrics.urgentP1,
+    badgeTone: 'bg-[#C23B22] text-white',
+  },
+  {
+    key: 'in_progress',
+    label: 'In Progress',
+    count: metrics.inProgress,
+    badgeTone: 'bg-[#1F4FE0] text-white',
+  },
+  {
+    key: 'completed',
+    label: 'Completed',
+    count: metrics.completed,
+    badgeTone: 'bg-[#E3E8EE] text-[#0F1B2A]',
+  },
+];
+
+return (
     <div className="max-w-7xl mx-auto px-4 py-6 sm:px-6 space-y-6 antialiased">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-[#E3E8EE]">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight text-[#0F1B2A]">
-              Field Crew Dispatch Queue
+              {isArchiveMode ? 'Completed Repairs Archive' : 'Field Crew Dispatch Queue'}
             </h1>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-[#DDE3EA] bg-[#F5F7FA] text-xs font-medium text-[#0F1B2A]">
               <Wrench className="w-3.5 h-3.5 text-[#1F4FE0]" strokeWidth={1.75} />
@@ -248,7 +253,9 @@ export const FieldWorkerPortal: React.FC<FieldWorkerPortalProps> = ({
             </span>
           </div>
           <p className="text-sm text-[#44546A] mt-1">
-            On-site repair execution, GPS routing, and before/after photographic proof • {crewDepartment}
+            {isArchiveMode
+              ? `Verified before/after photographic proofs and closed municipal work orders • ${crewDepartment}`
+              : `On-site repair execution, GPS routing, and before/after photographic proof • ${crewDepartment}`}
           </p>
         </div>
 
@@ -321,30 +328,36 @@ export const FieldWorkerPortal: React.FC<FieldWorkerPortalProps> = ({
       </div>
 
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {tabs.map((tab) => {
-            const isActive = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setActiveTab(tab.key)}
-                className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors cursor-pointer ${
-                  isActive
-                    ? 'border-[#0F1B2A] bg-white text-[#0F1B2A]'
-                    : 'border-[#E3E8EE] bg-[#F5F7FA] text-[#44546A] hover:bg-white hover:text-[#0F1B2A]'
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span
-                  className={`font-mono text-xs px-2 py-0.5 rounded-full tabular-nums font-bold ${tab.badgeTone}`}
+        {!isArchiveMode ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {tabs.map((tab) => {
+              const isActive = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors cursor-pointer ${
+                    isActive
+                      ? 'border-[#0F1B2A] bg-white text-[#0F1B2A]'
+                      : 'border-[#E3E8EE] bg-[#F5F7FA] text-[#44546A] hover:bg-white hover:text-[#0F1B2A]'
+                  }`}
                 >
-                  {tab.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                  <span>{tab.label}</span>
+                  <span
+                    className={`font-mono text-xs px-2 py-0.5 rounded-full tabular-nums font-bold ${tab.badgeTone}`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="text-sm font-semibold text-[#44546A]">
+            Showing <span className="font-mono text-[#0F1B2A] tabular-nums">{filteredTasks.length}</span> completed &amp; proof-submitted repairs
+          </div>
+        )}
 
         <div className="relative w-full lg:w-72">
           <Search
@@ -362,101 +375,98 @@ export const FieldWorkerPortal: React.FC<FieldWorkerPortalProps> = ({
       </div>
 
       <div className="hidden md:block rounded-xl border border-[#DDE3EA] bg-white overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-[#E3E8EE] bg-[#F5F7FA] text-[11px] font-semibold uppercase tracking-wider text-[#5B6B7C]">
-                <th className="py-3 px-4">Ticket ID</th>
-                <th className="py-3 px-4">Work Order &amp; Location</th>
-                <th className="py-3 px-4">Priority</th>
-                <th className="py-3 px-4">Stage</th>
-                <th className="py-3 px-4">SLA</th>
-                <th className="py-3 px-4">Route</th>
-                <th className="py-3 px-4 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E3E8EE]">
-              {filteredTasks.map((c) => {
-                const isUrgent = c.slaHoursRemaining <= 6;
-                const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`;
-                return (
-                  <tr
-                    key={c.id}
-                    onClick={() => setSelectedId(c.id)}
-                    className="hover:bg-[#F5F7FA]/80 transition-colors cursor-pointer"
-                  >
-                    <td className="py-4 px-4 font-mono text-sm font-bold text-[#0F1B2A] tabular-nums whitespace-nowrap">
-                      {c.id}
-                    </td>
-                    <td className="py-4 px-4 max-w-md">
-                      <div className="flex items-center gap-3.5">
-                        <img
-                          src={getThumbUrl(c)}
-                          alt={c.category}
-                          className="w-12 h-12 rounded-lg object-cover border border-[#DDE3EA] bg-[#F5F7FA] shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <p className="text-base font-semibold text-[#0F1B2A] truncate">
-                            {c.title}
-                          </p>
-                          <p className="text-sm text-[#44546A] truncate mt-0.5">
-                            {c.ward} • {c.category}
-                          </p>
-                        </div>
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className="border-b border-[#E3E8EE] bg-[#F5F7FA] text-[11px] font-semibold uppercase tracking-wider text-[#5B6B7C]">
+              <th className="py-3 px-3.5">Ticket ID</th>
+              <th className="py-3 px-3.5">Work Order &amp; Location</th>
+              <th className="py-3 px-3.5">Priority &amp; SLA</th>
+              <th className="py-3 px-3.5">Stage</th>
+              <th className="py-3 px-3.5">Route</th>
+              <th className="py-3 px-3.5 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#E3E8EE]">
+            {filteredTasks.map((c) => {
+              const isUrgent = c.slaHoursRemaining <= 6;
+              const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`;
+              return (
+                <tr
+                  key={c.id}
+                  onClick={() => setSelectedId(c.id)}
+                  className="hover:bg-[#F5F7FA]/80 transition-colors cursor-pointer"
+                >
+                  <td className="py-3.5 px-3.5 font-mono text-xs font-bold text-[#0F1B2A] tabular-nums whitespace-nowrap">
+                    {c.id}
+                  </td>
+                  <td className="py-3.5 px-3.5">
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={getThumbUrl(c)}
+                        alt={c.category}
+                        className="w-12 h-12 rounded-lg object-cover border border-[#DDE3EA] bg-[#F5F7FA] shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-base font-semibold text-[#0F1B2A] line-clamp-1 max-w-[260px]">
+                          {c.title}
+                        </p>
+                        <p className="text-sm text-[#44546A] truncate max-w-[260px] mt-0.5">
+                          {c.ward} • {c.category}
+                        </p>
                       </div>
-                    </td>
-                    <td className="py-4 px-4 whitespace-nowrap text-xs">
+                    </div>
+                  </td>
+                  <td className="py-3.5 px-3.5 whitespace-nowrap">
+                    <div className="flex flex-col items-start gap-1">
                       <span
-                        className={`inline-flex items-center rounded-md border px-2.5 py-1 font-semibold ${PRIORITY_STYLES[c.priority]}`}
+                        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${PRIORITY_STYLES[c.priority]}`}
                       >
                         {c.priority}
                       </span>
-                    </td>
-                    <td className="py-4 px-4 whitespace-nowrap text-xs">
                       <span
-                        className={`inline-flex items-center rounded-md border px-2.5 py-1 font-medium ${STAGE_STYLES[c.stage]}`}
-                      >
-                        {c.stage}
-                      </span>
-                    </td>
-                    <td className="py-4 px-4 whitespace-nowrap text-sm">
-                      <span
-                        className={`inline-flex items-center gap-1.5 font-mono font-semibold tabular-nums ${
+                        className={`inline-flex items-center gap-1 font-mono text-xs font-semibold tabular-nums ${
                           isUrgent ? 'text-[#C23B22]' : 'text-[#44546A]'
                         }`}
                       >
-                        <Clock className="w-4 h-4" strokeWidth={1.75} />
-                        {c.slaHoursRemaining}h
+                        <Clock className="w-3 h-3" strokeWidth={1.75} />
+                        {c.slaHoursRemaining}h left
                       </span>
-                    </td>
-                    <td className="py-4 px-4 whitespace-nowrap text-xs">
-                      <a
-                        href={mapsUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#DDE3EA] bg-white px-2.5 py-1.5 font-semibold text-[#1F4FE0] hover:bg-[#EAF0FF]"
-                      >
-                        <Navigation className="w-3.5 h-3.5" strokeWidth={1.75} />
-                        <span>Maps</span>
-                      </a>
-                    </td>
-                    <td className="py-4 px-4 text-right whitespace-nowrap">
-                      {renderAction(c)}
-                    </td>
-                  </tr>
-                );
-              })}
-              {filteredTasks.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-sm text-[#5B6B7C]">
-                    No work orders match this queue filter.
+                    </div>
+                  </td>
+                  <td className="py-3.5 px-3.5 whitespace-nowrap text-xs">
+                    <span
+                      className={`inline-flex items-center rounded-md border px-2 py-1 font-medium ${STAGE_STYLES[c.stage]}`}
+                    >
+                      {c.stage}
+                    </span>
+                  </td>
+                  <td className="py-3.5 px-3.5 whitespace-nowrap text-xs">
+                    <a
+                      href={mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#DDE3EA] bg-white px-2.5 py-1.5 font-semibold text-[#1F4FE0] hover:bg-[#EAF0FF]"
+                    >
+                      <Navigation className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      <span>Maps</span>
+                    </a>
+                  </td>
+                  <td className="py-3.5 px-3.5 text-right whitespace-nowrap">
+                    {renderAction(c)}
                   </td>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              );
+            })}
+            {filteredTasks.length === 0 && (
+              <tr>
+                <td colSpan={6} className="py-12 text-center text-sm text-[#5B6B7C]">
+                  No work orders match this queue filter.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </div>
 
       <div className="md:hidden space-y-3">
@@ -506,7 +516,7 @@ export const FieldWorkerPortal: React.FC<FieldWorkerPortalProps> = ({
                   }`}
                 >
                   <Clock className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  {c.slaHoursRemaining}h
+                  {c.slaHoursRemaining}h left
                 </span>
               </div>
 
@@ -536,5 +546,5 @@ export const FieldWorkerPortal: React.FC<FieldWorkerPortalProps> = ({
         crewBadgeId={crewBadgeId}
       />
     </div>
-  );
+);
 };
