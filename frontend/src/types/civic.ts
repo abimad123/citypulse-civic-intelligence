@@ -54,6 +54,7 @@ export interface CivicComplaint {
   nlpConfidence: number; // Natural Language Processing classification confidence (0-1)
   fusionScore: number; // Fused multi-modal confidence score (0-1)
   slaHoursRemaining: number;
+  duplicateCount?: number;
   createdAt: string;
   auditLogs: AuditLogEntry[];
 }

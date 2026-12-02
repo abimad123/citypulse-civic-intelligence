@@ -10,7 +10,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { MOCK_COMPLAINTS } from './data/mockComplaints';
-import { AppShell, type TabKey, type CitizenSubRoute, type WorkerSubRoute } from './components/layout/AppShell';
+import { AppShell, type TabKey, type CitizenSubRoute, type WorkerSubRoute, type AuthoritySubRoute } from './components/layout/AppShell';
 import { HomeLanding, type PortalKey } from './pages/HomeLanding';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthModal } from './components/auth/AuthModal';
@@ -48,6 +48,7 @@ interface PortalViewProps {
   onUpdateComplaint: (updatedComplaint: CivicComplaint) => void;
   subRoute?: CitizenSubRoute;
   workerSubRoute?: WorkerSubRoute;
+  authoritySubRoute?: AuthoritySubRoute;
   forcedPortal?: TabKey;
 }
 
@@ -57,6 +58,7 @@ const PortalView: React.FC<PortalViewProps> = ({
   onUpdateComplaint,
   subRoute = 'report',
   workerSubRoute = 'queue',
+  authoritySubRoute = 'dashboard',
   forcedPortal,
 }) => {
   const { portalId } = useParams<{ portalId: string }>();
@@ -271,6 +273,7 @@ const PortalView: React.FC<PortalViewProps> = ({
       activeTab={activeTab}
       subRoute={subRoute}
       workerSubRoute={workerSubRoute}
+      authoritySubRoute={authoritySubRoute}
       onTabChange={(tab: TabKey) => navigate(tab === 'map' ? '/authority/map' : `/${tab}`)}
       onNavigateHome={() => navigate('/')}
       onNavigateSubRoute={(sub) => {
@@ -285,8 +288,17 @@ const PortalView: React.FC<PortalViewProps> = ({
       onNavigateWorkerSubRoute={(sub) => {
         if (sub === 'completed') {
           navigate('/worker/completed');
+        } else if (sub === 'profile') {
+          navigate('/worker/profile');
         } else {
           navigate('/worker');
+        }
+      }}
+      onNavigateAuthoritySubRoute={(sub) => {
+        if (sub === 'profile') {
+          navigate('/authority/profile');
+        } else {
+          navigate('/authority');
         }
       }}
       onAddComplaint={onAddComplaint}
@@ -392,8 +404,20 @@ function App() {
               />
             }
           />
+          <Route
+            path="/worker/profile"
+            element={
+              <PortalView
+                complaints={complaints}
+                onAddComplaint={handleAddComplaint}
+                onUpdateComplaint={handleUpdateComplaint}
+                forcedPortal="worker"
+                workerSubRoute="profile"
+              />
+            }
+          />
 
-          {/* Authority GIS Hotspot Map & Legacy /map Redirect */}
+          {/* Authority GIS Hotspot Map, Profile & Legacy /map Redirect */}
           <Route
             path="/authority/map"
             element={
@@ -402,6 +426,18 @@ function App() {
                 onAddComplaint={handleAddComplaint}
                 onUpdateComplaint={handleUpdateComplaint}
                 forcedPortal="map"
+              />
+            }
+          />
+          <Route
+            path="/authority/profile"
+            element={
+              <PortalView
+                complaints={complaints}
+                onAddComplaint={handleAddComplaint}
+                onUpdateComplaint={handleUpdateComplaint}
+                forcedPortal="authority"
+                authoritySubRoute="profile"
               />
             }
           />

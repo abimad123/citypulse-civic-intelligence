@@ -1,0 +1,21 @@
+.workflow-diorama { display: block; width: 100%; height: 100%; overflow: visible; }
+.workflow-tilt { transform-box: fill-box; transform-origin: center 60%; transition: transform 420ms cubic-bezier(.2,.7,.2,1); }
+.journey-card:hover .workflow-tilt,.journey-card:focus-visible .workflow-tilt { transform: perspective(900px) rotateX(2deg) rotateY(-2deg) translateY(-2px); }
+.workflow-ring { transform-box: fill-box; transform-origin: center; animation: workflow-ring-pulse 2.8s ease-out infinite; }
+.workflow-beam { stroke-dasharray: 5 5; animation: workflow-beam-pulse 1.8s linear infinite; }
+.workflow-route { stroke-dasharray: 3 3; animation: workflow-route-pulse 1.8s linear infinite; }
+.workflow-pulse { animation: workflow-dot-pulse 1.8s ease-in-out infinite; }
+.workflow-laser { animation: workflow-laser-pass 3.4s ease-in-out infinite alternate; }
+.workflow-scan { stroke-dasharray: 7 4; animation: workflow-scan-pass 2.2s linear infinite; }
+
+@keyframes workflow-ring-pulse { 0%,100% { opacity: .75; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.06); } }
+@keyframes workflow-beam-pulse { to { stroke-dashoffset: -20; opacity: .45; } }
+@keyframes workflow-route-pulse { to { stroke-dashoffset: -18; } }
+@keyframes workflow-dot-pulse { 0%,100% { opacity: .55; r: 3px; } 50% { opacity: 1; r: 5px; } }
+@keyframes workflow-laser-pass { from { opacity: .1; } to { opacity: .42; } }
+@keyframes workflow-scan-pass { to { stroke-dashoffset: -22; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .workflow-tilt,.workflow-ring,.workflow-beam,.workflow-route,.workflow-pulse,.workflow-laser,.workflow-scan { animation: none; transition: none; }
+  .journey-card:hover .workflow-tilt,.journey-card:focus-visible .workflow-tilt { transform: none; }
+}
