@@ -3,7 +3,7 @@ export type UserRole = 'citizen' | 'authority' | 'worker';
 export interface CitizenPreferences {
   phone?: string;
   allowCallVerification?: boolean;
-  preferredLanguage?: 'English' | 'Hindi' | 'Punjabi' | 'Hinglish';
+  preferredLanguage?: 'English' | 'Hindi' | 'Punjabi' | 'Malayalam' | 'Tamil' | 'Marathi' | 'Hinglish';
   state?: string;
   district?: string;
   city?: string;

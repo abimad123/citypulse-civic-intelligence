@@ -5,6 +5,7 @@ import type { CivicComplaint } from '../types/civic';
 import { CityDigitalTwin3D } from '../components/home/CityDigitalTwin3D';
 import { useAuth } from '../context/AuthContext';
 import { AuthModal } from '../components/auth/AuthModal';
+import { CityPulseLogo } from '../components/common/CityPulseLogo';
 
 export type PortalKey = 'authority' | 'map' | 'citizen' | 'worker';
 
@@ -426,12 +427,11 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
           }`}
       >
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
-          {/* Brand Logo & Title */}
           <button
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             className={`flex items-center gap-3 text-left transition-opacity hover:opacity-90 ${focus}`}
           >
-
+            <CityPulseLogo size={36} />
             <span className="text-[34px] font-semibold tracking-tight text-[#0F1B2A]">
               CityPulse
             </span>
@@ -925,9 +925,7 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
             {/* Brand Column */}
             <div className="md:col-span-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#0F1B2A] text-[13px] font-bold text-white">
-                  CP
-                </div>
+                <CityPulseLogo size={32} />
                 <span className="text-[15px] font-semibold tracking-tight text-[#0F1B2A]">CityPulse</span>
               </div>
               <p className="mt-3 max-w-sm text-sm leading-relaxed text-[#44546A]">

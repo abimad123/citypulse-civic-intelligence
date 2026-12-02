@@ -24,6 +24,7 @@ import { AuthorityDashboard } from '../../pages/AuthorityDashboard';
 import { AuthorityProfile } from '../../pages/AuthorityProfile';
 import { FieldWorkerPortal } from '../../pages/FieldWorkerPortal';
 import { GisHotspotMap } from '../../pages/GisHotspotMap';
+import { CityPulseLogo } from '../common/CityPulseLogo';
 
 export type TabKey = 'authority' | 'map' | 'citizen' | 'worker';
 export type CitizenSubRoute = 'report' | 'submission' | 'profile';
@@ -82,7 +83,14 @@ export const AppShell: React.FC<AppShellProps> = ({
   const renderContent = () => {
     switch (activeTab) {
       case 'citizen':
-        if (subRoute === 'profile') return <CitizenProfile complaints={complaints} />;
+        if (subRoute === 'profile') {
+          return (
+            <CitizenProfile
+              complaints={complaints}
+              onViewSubmissions={() => onNavigateSubRoute?.('submission')}
+            />
+          );
+        }
         return (
           <CitizenPortal
             complaints={complaints}
@@ -155,24 +163,24 @@ export const AppShell: React.FC<AppShellProps> = ({
           >
             <PanelLeftOpen className="w-5 h-5" strokeWidth={1.75} />
           </button>
-          {/* Collapse toggle for desktop */}
-          {isCollapsed && (
-            <button
-              onClick={() => setIsCollapsed(false)}
-              title="Expand sidebar"
-              className="p-1.5 rounded-lg border border-[#E3E8EE] text-[#5B6B7C] hover:text-[#0F1B2A] hover:bg-[#F5F7FA] transition-colors"
-            >
+          <button
+            type="button"
+            onClick={() => setIsCollapsed((v) => !v)}
+            aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="hidden md:flex h-9 w-9 items-center justify-center rounded-lg border border-[#DDE3EA] bg-white hover:bg-[#F5F7FA] text-[#44546A] transition-colors cursor-pointer"
+          >
+            {isCollapsed ? (
               <PanelLeftOpen className="w-4 h-4" strokeWidth={1.75} />
-            </button>
-          )}
-          {/* Home link */}
+            ) : (
+              <PanelLeftClose className="w-4 h-4" strokeWidth={1.75} />
+            )}
+          </button>
           <button onClick={onNavigateHome} className="flex items-center gap-2.5 text-left group cursor-pointer focus:outline-none">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#0F1B2A] text-white font-bold text-xs group-hover:bg-[#1F4FE0] transition-colors">
-              CP
-            </div>
+            <CityPulseLogo size={34} className="shrink-0" />
             <div>
               <div className="flex items-center gap-1.5">
-                <h1 className="text-sm font-bold tracking-tight text-[#0F1B2A] group-hover:text-[#1F4FE0] transition-colors">
+                <h1 className="text-lg font-bold tracking-tight text-[#0F1B2A] group-hover:text-[#1F4FE0] transition-colors">
                   CityPulse AI
                 </h1>
                 <ChevronRight className="w-3.5 h-3.5 text-[#7A8999]" strokeWidth={1.75} />
@@ -197,7 +205,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       <div className="flex flex-1 overflow-hidden">
         {/* Desktop sidebar */}
         <aside
-          className={`${isCollapsed ? 'w-[68px]' : 'w-64'} hidden md:flex border-r border-[#E3E8EE] bg-white flex-col justify-between shrink-0 transition-[width] duration-200 ease-in-out`}
+          className={`${isCollapsed ? 'w-[72px]' : 'w-64'} hidden md:flex border-r border-[#E3E8EE] bg-white flex-col justify-between shrink-0 overflow-x-hidden transition-[width] duration-200 ease-in-out`}
         >
           {/* Sidebar content (unchanged) */}
           <div className="p-3 space-y-1">
@@ -329,24 +337,69 @@ export const AppShell: React.FC<AppShellProps> = ({
               </div>
             )}
           </div>
-          {/* User card */}
-          <div className="p-3 border-t border-[#E3E8EE] bg-[#F5F7FA]/60 space-y-2">
+          <div className="border-t border-[#E3E8EE] bg-[#F5F7FA]/60">
             {user ? (
-              <>
-                <div className="flex items-center justify-between">
-                  <div className="min-w-0 pr-2">
-                    <p className="text-xs font-bold text-[#0F1B2A] truncate">{user.name}</p>
-                    <p className="text-[11px] text-[#5B6B7C] capitalize truncate">{user.role} {user.ward ? `• ${user.ward}` : ''}</p>
+              isCollapsed ? (
+                <div className="flex flex-col items-center gap-2.5 py-3">
+                  <div
+                    title={`${user.name} (${user.badgeId})`}
+                    className="h-9 w-9 rounded-lg bg-[#0F1B2A] text-white text-xs font-semibold flex items-center justify-center shrink-0"
+                  >
+                    {user.name
+                      .split(' ')
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((p) => p[0].toUpperCase())
+                      .join('')}
                   </div>
-                  <span className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-[#DDE3EA] bg-white text-[#44546A] font-medium shrink-0">{user.badgeId}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      logout();
+                      onNavigateHome();
+                    }}
+                    title="Sign out"
+                    aria-label="Sign out"
+                    className="h-9 w-9 rounded-lg border border-[#DDE3EA] bg-white text-[#C23B22] hover:bg-[#C23B22]/5 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                  >
+                    <LogOut className="h-4 w-4" strokeWidth={1.75} />
+                  </button>
                 </div>
-                <button onClick={() => { logout(); onNavigateHome(); }} className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-md border border-[#CBD3DD] bg-white text-xs font-semibold text-[#C23B22] hover:bg-red-50 hover:border-red-200 transition-colors">
-                  <LogOut className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  <span>Sign out</span>
-                </button>
-              </>
+              ) : (
+                <div className="p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#0F1B2A] truncate">{user.name}</p>
+                      <p className="text-[11px] text-[#5B6B7C] capitalize truncate">
+                        {user.role} {user.ward ? `• ${user.ward}` : ''}
+                      </p>
+                    </div>
+                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-[#DDE3EA] bg-white text-[#44546A] font-medium truncate max-w-[92px] shrink-0">
+                      {user.badgeId}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      logout();
+                      onNavigateHome();
+                    }}
+                    className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-md border border-[#CBD3DD] bg-white text-xs font-semibold text-[#C23B22] hover:bg-red-50 hover:border-red-200 transition-colors cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    <span>Sign out</span>
+                  </button>
+                </div>
+              )
+            ) : isCollapsed ? (
+              <div className="py-3 flex justify-center">
+                <span className="font-mono text-[10px] text-[#7A8999]">GST</span>
+              </div>
             ) : (
-              <div className="flex items-center justify-between text-xs text-[#5B6B7C]"><span>Guest Viewer</span><span className="font-mono text-[11px] text-[#7A8999]">#IND-2026</span></div>
+              <div className="p-3 flex items-center justify-between text-xs text-[#5B6B7C]">
+                <span>Guest Viewer</span>
+                <span className="font-mono text-[11px] text-[#7A8999]">#IND-2026</span>
+              </div>
             )}
           </div>
         </aside>
