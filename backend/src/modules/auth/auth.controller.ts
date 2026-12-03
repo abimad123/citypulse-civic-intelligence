@@ -1,0 +1,34 @@
+import type { Request, Response } from 'express';
+import { parse } from '../../middlewares/validate.js';
+import { principal } from '../../middlewares/auth.js';
+import { created, ok } from '../../utils/http.js';
+import * as auth from './auth.service.js';
+import { loginSchema, logoutSchema, refreshSchema, registerSchema } from './auth.schemas.js';
+import { getMe } from '../users/user.service.js';
+
+const client = (req: Request) => ({ userAgent: req.get('user-agent'), ipAddress: req.ip });
+
+export async function register(req: Request, res: Response) {
+  const input = parse(registerSchema, req.body);
+  created(res, await auth.registerCitizen(input, client(req)));
+}
+
+export async function login(req: Request, res: Response) {
+  const input = parse(loginSchema, req.body);
+  ok(res, await auth.login(input.email, input.password, client(req)));
+}
+
+export async function refresh(req: Request, res: Response) {
+  const input = parse(refreshSchema, req.body);
+  ok(res, { tokens: await auth.refresh(input.refreshToken, client(req)) });
+}
+
+export async function logout(req: Request, res: Response) {
+  const input = parse(logoutSchema, req.body ?? {});
+  await auth.logout(principal(req).userId, input.refreshToken, input.allSessions);
+  ok(res, { loggedOut: true });
+}
+
+export async function me(req: Request, res: Response) {
+  ok(res, await getMe(principal(req).userId));
+}

@@ -1,0 +1,981 @@
+{
+  "info": {
+    "name": "CityPulse AI Backend — demo workflow",
+    "description": "Run folders in order against a seeded local server. No real credentials: set passwords in the environment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0. Health",
+      "item": [
+        {
+          "name": "Root",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": ["{{baseUrl}}"],
+              "path": []
+            }
+          }
+        },
+        {
+          "name": "Liveness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "health"]
+            }
+          }
+        },
+        {
+          "name": "Readiness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/ready",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "ready"]
+            }
+          }
+        },
+        {
+          "name": "Taxonomy",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reference/taxonomy",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "reference", "taxonomy"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Citizen",
+      "item": [
+        {
+          "name": "Register citizen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status ok', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "register"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Demo Citizen\",\n  \"email\": \"{{citizenEmail}}\",\n  \"password\": \"{{citizenPassword}}\",\n  \"ward\": \"Model Town\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login citizen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json().data;",
+                  "pm.test('status ok', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));",
+                  "pm.environment.set('citizenToken', d.tokens.accessToken);",
+                  "pm.environment.set('citizenTokenRefresh', d.tokens.refreshToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{citizenEmail}}\",\n  \"password\": \"{{citizenPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{citizenToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "me"]
+            }
+          }
+        },
+        {
+          "name": "Duplicate candidates near point",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{citizenToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/complaints/duplicate-candidates?lat=30.9031&lng=75.8591&category=POTHOLE",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "complaints", "duplicate-candidates"],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "30.9031"
+                },
+                {
+                  "key": "lng",
+                  "value": "75.8591"
+                },
+                {
+                  "key": "category",
+                  "value": "POTHOLE"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Submit complaint (multipart + photo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status ok', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));",
+                  "pm.environment.set('complaintId', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{citizenToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/complaints",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "complaints"]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "description",
+                  "value": "Deep pothole at the junction, scooters swerving into traffic",
+                  "type": "text"
+                },
+                {
+                  "key": "reportedCategory",
+                  "value": "POTHOLE",
+                  "type": "text"
+                },
+                {
+                  "key": "lat",
+                  "value": "30.9031",
+                  "type": "text"
+                },
+                {
+                  "key": "lng",
+                  "value": "75.8591",
+                  "type": "text"
+                },
+                {
+                  "key": "ward",
+                  "value": "Model Town",
+                  "type": "text"
+                },
+                {
+                  "key": "trafficBlocked",
+                  "value": "true",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "type": "file",
+                  "src": [],
+                  "description": "Select a JPEG/PNG/WebP photo (optional)"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "My complaints",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{citizenToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/complaints?statusGroup=IN_REVIEW",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "complaints"],
+              "query": [
+                {
+                  "key": "statusGroup",
+                  "value": "IN_REVIEW"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Complaint detail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{citizenToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/complaints/{{complaintId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "complaints", "{{complaintId}}"]
+            }
+          }
+        },
+        {
+          "name": "Refresh token (rotation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('citizenTokenRefresh', pm.response.json().data.tokens.refreshToken);",
+                  "pm.environment.set('citizenToken', pm.response.json().data.tokens.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "refresh"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{citizenTokenRefresh}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Authority review & assignment",
+      "item": [
+        {
+          "name": "Login authority",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json().data;",
+                  "pm.test('status ok', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));",
+                  "pm.environment.set('authorityToken', d.tokens.accessToken);",
+                  "pm.environment.set('authorityTokenRefresh', d.tokens.refreshToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"commissioner@citypulse-demo.example.com\",\n  \"password\": \"{{staffPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authorityToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/authority/dashboard",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "authority", "dashboard"]
+            }
+          }
+        },
+        {
+          "name": "Triage queue",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authorityToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/authority/triage-queue",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "authority", "triage-queue"]
+            }
+          }
+        },
+        {
+          "name": "Override triage (reason required)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status ok', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authorityToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/complaints/{{complaintId}}/triage/override",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "complaints", "{{complaintId}}", "triage", "override"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"priority\": \"P1_CRITICAL\",\n  \"reason\": \"Junction is on a school bus route\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List workers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const w = pm.response.json().data.find(x => x.badgeId === 'CREW-RD-04'); pm.environment.set('workerId', w.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authorityToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/workers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "workers"]
+            }
+          }
+        },
+        {
+          "name": "Assign worker",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status ok', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));",
+                  "pm.environment.set('workOrderId', pm.response.json().data.workOrders[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authorityToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/complaints/{{complaintId}}/assign",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "complaints", "{{complaintId}}", "assign"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"workerId\": \"{{workerId}}\",\n  \"instructions\": \"Fill and compact\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Worker",
+      "item": [
+        {
+          "name": "Login worker",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json().data;",
+                  "pm.test('status ok', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));",
+                  "pm.environment.set('workerToken', d.tokens.accessToken);",
+                  "pm.environment.set('workerTokenRefresh', d.tokens.refreshToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"rajesh.crew4@citypulse-demo.example.com\",\n  \"password\": \"{{staffPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "My work orders",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{workerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/work-orders",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "work-orders"]
+            }
+          }
+        },
+        {
+          "name": "Accept",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status ok', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{workerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/work-orders/{{workOrderId}}/accept",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "work-orders", "{{workOrderId}}", "accept"]
+            }
+          }
+        },
+        {
+          "name": "Start",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status ok', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{workerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/work-orders/{{workOrderId}}/start",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "work-orders", "{{workOrderId}}", "start"]
+            }
+          }
+        },
+        {
+          "name": "Progress note",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{workerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/work-orders/{{workOrderId}}/progress",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "work-orders", "{{workOrderId}}", "progress"]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "note",
+                  "value": "Area coned off",
+                  "type": "text"
+                },
+                {
+                  "key": "photoKind",
+                  "value": "BEFORE",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Submit verification (attach after photo!)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{workerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/work-orders/{{workOrderId}}/verification",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "work-orders", "{{workOrderId}}", "verification"]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "notes",
+                  "value": "Pothole filled and compacted",
+                  "type": "text"
+                },
+                {
+                  "key": "evidence",
+                  "type": "file",
+                  "src": [],
+                  "description": "REQUIRED: select an after-repair photo"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Resolution",
+      "item": [
+        {
+          "name": "Authority approves evidence",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status ok', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authorityToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/complaints/{{complaintId}}/verification-review",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "complaints", "{{complaintId}}", "verification-review"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"APPROVE\",\n  \"comment\": \"Evidence checked\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Citizen confirms (or DISPUTE with comment)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status ok', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{citizenToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/complaints/{{complaintId}}/resolution-review",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "complaints", "{{complaintId}}", "resolution-review"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"CONFIRM\",\n  \"comment\": \"Fixed, thanks\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Citizen timeline",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{citizenToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/complaints/{{complaintId}}/timeline",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "complaints", "{{complaintId}}", "timeline"]
+            }
+          }
+        },
+        {
+          "name": "Full audit trail (authority)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authorityToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/complaints/{{complaintId}}/audit-events",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "complaints", "{{complaintId}}", "audit-events"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. GIS & analytics",
+      "item": [
+        {
+          "name": "GeoJSON",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authorityToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/geo/complaints",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "geo", "complaints"]
+            }
+          }
+        },
+        {
+          "name": "GeoJSON within radius",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authorityToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/geo/complaints?lat=30.9031&lng=75.8591&radiusMetres=100",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "geo", "complaints"],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "30.9031"
+                },
+                {
+                  "key": "lng",
+                  "value": "75.8591"
+                },
+                {
+                  "key": "radiusMetres",
+                  "value": "100"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Hotspots (DBSCAN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authorityToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/geo/hotspots?epsMetres=300&minPoints=2",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "geo", "hotspots"],
+              "query": [
+                {
+                  "key": "epsMetres",
+                  "value": "300"
+                },
+                {
+                  "key": "minPoints",
+                  "value": "2"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ward stats",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authorityToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/analytics/wards",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "analytics", "wards"]
+            }
+          }
+        },
+        {
+          "name": "SLA metrics",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authorityToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/analytics/sla",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "analytics", "sla"]
+            }
+          }
+        },
+        {
+          "name": "Evaluation export (CSV)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authorityToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/analytics/evaluation-export?format=csv",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "analytics", "evaluation-export"],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "csv"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Citizen notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{citizenToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "notifications"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
