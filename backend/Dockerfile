@@ -19,10 +19,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
 # Full node_modules are kept so the Prisma CLI is available for `prisma migrate deploy`.
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/src ./src
 COPY package.json prisma.config.ts ./
 COPY prisma ./prisma
 COPY docker/entrypoint.sh ./entrypoint.sh
-RUN chmod +x ./entrypoint.sh && mkdir -p /app/uploads && chown -R node:node /app
+RUN sed -i 's/\r$//' ./entrypoint.sh && chmod +x ./entrypoint.sh && mkdir -p /app/uploads && chown -R node:node /app
 USER node
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD node -e "fetch('http://localhost:'+(process.env.PORT||4000)+'/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
