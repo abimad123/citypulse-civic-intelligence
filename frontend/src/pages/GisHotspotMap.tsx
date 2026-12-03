@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Map, { Marker, NavigationControl, Source, Layer } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { motion } from 'framer-motion';
@@ -14,7 +14,8 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
-import type { CivicCategory, CivicComplaint } from '../types/civic';
+import type { CivicCategory, CivicComplaint, Department } from '../types/civic';
+import { fetchGeoComplaints, fetchHotspots, fetchWardAnalytics, USE_MOCK_API } from '../services/api';
 
 export interface GisHotspotMapProps {
   complaints: CivicComplaint[];
@@ -93,6 +94,14 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
 }) => {
   const [mode, setMode] = useState<MapMode>('clusters');
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | CivicCategory>('ALL');
+  const [priorityFilter, setPriorityFilter] = useState('');
+  const [stageFilter, setStageFilter] = useState('OPEN');
+  const [wardId, setWardId] = useState('');
+  const [wardRows, setWardRows] = useState<{ wardId?: string | null; ward: string; total?: number }[]>([]);
+  const [liveRows, setLiveRows] = useState<CivicComplaint[]>([]);
+  const [hotRows, setHotRows] = useState<Record<string, unknown> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
   const [cityId, setCityId] = useState<string>('ludhiana');
   const [showGuide, setShowGuide] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(complaints[0]?.id ?? null);
@@ -103,14 +112,73 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
     zoom: CITY_PRESETS[0].zoom,
   });
 
+  useEffect(() => {
+    if (USE_MOCK_API) return;
+    let live = true;
+    fetchWardAnalytics().then((v) => {
+      const rows = v && typeof v === 'object' && 'wards' in v && Array.isArray((v as { wards?: unknown[] }).wards) ? (v as { wards: { wardId?: string; ward: string }[] }).wards : [];
+      if (live) setWardRows(rows);
+    }).catch(() => { if (live) setWardRows([]); });
+    return () => { live = false; };
+  }, []);
+
+  useEffect(() => {
+    if (USE_MOCK_API) return;
+    let live = true;
+    const q = new URLSearchParams();
+    if (categoryFilter !== 'ALL') q.set('category', categoryFilter);
+    if (priorityFilter) q.set('priority', priorityFilter);
+    const stages = stageFilter === 'OPEN' ? 'Submitted,AI Analyzed,Authority Verified,Assigned to Field,In Progress,Verification Uploaded' : stageFilter === 'RESOLVED' ? 'Resolved' : stageFilter === 'CLOSED' ? 'Closed' : '';
+    if (stages) q.set('stage', stages);
+    if (wardId) q.set('wardId', wardId);
+    setBusy(true);
+    setErr('');
+    Promise.all([
+      fetchGeoComplaints(q),
+      fetchHotspots(new URLSearchParams([...q.entries()].filter(([k]) => k !== 'priority' && k !== 'wardId'))),
+    ]).then(([geo, hot]) => {
+      if (!live) return;
+      const features = Array.isArray(geo.features) ? geo.features as Record<string, unknown>[] : [];
+      const rows = features.map((f) => {
+        const p = f.properties && typeof f.properties === 'object' ? f.properties as Record<string, unknown> : {};
+        const g = f.geometry && typeof f.geometry === 'object' ? f.geometry as { coordinates?: unknown[] } : {};
+        const coords = Array.isArray(g.coordinates) ? g.coordinates : [];
+        const id = String(f.id ?? '');
+        const old = complaints.find((c) => c.id === id);
+        return {
+          ...(old ?? {} as CivicComplaint), id, ticketNumber: String(p.ticketNumber ?? old?.ticketNumber ?? ''),
+          title: String(p.title ?? old?.title ?? 'Civic report'), category: String(p.category ?? old?.category ?? 'Unclassified') as CivicCategory,
+          priority: String(p.priority ?? old?.priority ?? 'P3 Medium') as CivicComplaint['priority'],
+          stage: String(p.stage ?? old?.stage ?? 'Submitted') as CivicComplaint['stage'],
+          ward: String(p.ward ?? old?.ward ?? ''), department: String(p.department ?? old?.department ?? 'Roads & Public Works') as Department,
+          lat: Number(coords[1] ?? 0), lng: Number(coords[0] ?? 0),
+          slaHoursRemaining: p.slaHoursRemaining == null ? old?.slaHoursRemaining ?? null : Number(p.slaHoursRemaining),
+          slaDeadline: typeof p.slaDueAt === 'string' ? p.slaDueAt : old?.slaDeadline ?? null,
+          imageUrls: old?.imageUrls ?? [], imageUrl: old?.imageUrl ?? '',
+          description: old?.description ?? '', afterImageUrl: old?.afterImageUrl ?? '',
+          visionConfidence: old?.visionConfidence ?? null, nlpConfidence: old?.nlpConfidence ?? null,
+          fusionScore: old?.fusionScore ?? null, createdAt: String(p.submittedAt ?? old?.createdAt ?? new Date().toISOString()),
+          auditLogs: old?.auditLogs ?? [],
+        };
+      });
+      setLiveRows(rows);
+      setHotRows(hot as Record<string, unknown>);
+      if (!rows.some((c) => c.id === selectedId)) setSelectedId(rows[0]?.id ?? null);
+    }).catch((e) => {
+      if (live) { setLiveRows([]); setErr(e instanceof Error ? e.message : 'Unable to load map data.'); }
+    }).finally(() => { if (live) setBusy(false); });
+    return () => { live = false; };
+  }, [categoryFilter, priorityFilter, stageFilter, wardId, complaints]);
+
   const openComplaints = useMemo(
     () =>
-      complaints.filter((c) => {
+      (USE_MOCK_API ? complaints : liveRows).filter((c) => {
+        if (!USE_MOCK_API) return true;
         if (c.stage === 'Resolved' || c.stage === 'Closed') return false;
         if (categoryFilter !== 'ALL' && c.category !== categoryFilter) return false;
         return true;
       }),
-    [complaints, categoryFilter]
+    [complaints, liveRows, categoryFilter]
   );
 
   const selectedTicket = useMemo(
@@ -119,6 +187,13 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
   );
 
   const clusterGeoJson = useMemo(() => {
+    if (!USE_MOCK_API && hotRows) {
+      const clusters = Array.isArray(hotRows.clusters) ? hotRows.clusters as Record<string, unknown>[] : [];
+      return { type: 'FeatureCollection' as const, features: clusters.map((c) => {
+        const center = c.centroid && typeof c.centroid === 'object' ? c.centroid as { lat?: number; lng?: number } : {};
+        return { type: 'Feature' as const, properties: { ward: `Cluster ${String(c.clusterId ?? '')}`, count: Number(c.complaintCount ?? 0), hasP1: 0 }, geometry: { type: 'Point' as const, coordinates: [Number(center.lng ?? 0), Number(center.lat ?? 0)] } };
+      }) };
+    }
     const wardGroups: Record<string, CivicComplaint[]> = {};
     openComplaints.forEach((c) => {
       if (!wardGroups[c.ward]) wardGroups[c.ward] = [];
@@ -149,9 +224,10 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
       type: 'FeatureCollection' as const,
       features,
     };
-  }, [openComplaints]);
+  }, [openComplaints, hotRows]);
 
   const fairnessRanking = useMemo(() => {
+    if (!USE_MOCK_API) return wardRows.map((w) => ({ ward: w.ward, rawCount: Number(w.total ?? 0) || 0, populationK: 0, adjustedScore: Math.min(99, Number(w.total ?? 0) || 0), underReported: false }));
     const wards = Array.from(new Set([...Object.keys(WARD_BIAS_FACTOR), ...complaints.map((c) => c.ward)]));
     return wards
       .map((ward) => {
@@ -176,7 +252,7 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
         };
       })
       .sort((a, b) => b.adjustedScore - a.adjustedScore);
-  }, [complaints]);
+  }, [complaints, wardRows]);
 
   const forecastList = useMemo(() => {
     const wards = Array.from(new Set([...Object.keys(WARD_BIAS_FACTOR), ...complaints.map((c) => c.ward)]));
@@ -329,6 +405,14 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
         })}
       </div>
 
+      {!USE_MOCK_API && <div className="flex flex-wrap gap-2">
+        <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} aria-label="Filter by severity" className="min-h-9 rounded-lg border border-[#DDE3EA] bg-white px-3 text-xs text-[#0F1B2A]"><option value="">All priorities</option><option>P1 Critical</option><option>P2 High</option><option>P3 Medium</option><option>P4 Low</option></select>
+        <select value={stageFilter || 'OPEN'} onChange={(e) => setStageFilter(e.target.value === 'OPEN' ? 'OPEN' : e.target.value)} aria-label="Filter by status" className="min-h-9 rounded-lg border border-[#DDE3EA] bg-white px-3 text-xs text-[#0F1B2A]"><option value="OPEN">Open statuses</option><option value="RESOLVED">Resolved</option><option value="CLOSED">Closed</option><option value="ALL">All statuses</option></select>
+        <select value={wardId} onChange={(e) => setWardId(e.target.value)} aria-label="Filter by ward" className="min-h-9 rounded-lg border border-[#DDE3EA] bg-white px-3 text-xs text-[#0F1B2A]"><option value="">All wards</option>{wardRows.filter((w) => w.wardId).map((w) => <option key={String(w.wardId)} value={String(w.wardId)}>{w.ward}</option>)}</select>
+        {busy && <span className="self-center text-xs text-[#5B6B7C]">Refreshing live map…</span>}
+      </div>}
+      {err && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-8 rounded-xl border border-[#DDE3EA] bg-white overflow-hidden">
           <div className="relative h-[340px] lg:h-[560px] w-full">
@@ -340,7 +424,7 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
             >
               <NavigationControl position="top-right" />
 
-              {mode === 'clusters' && (
+              {mode === 'clusters' && (USE_MOCK_API || (!priorityFilter && !wardId)) && (
                 <Source id="ward-clusters" type="geojson" data={clusterGeoJson}>
                   <Layer
                     id="cluster-rings"
@@ -426,7 +510,7 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
                 <div data-user-content="true" className="rounded-xl border border-[#DDE3EA] bg-white p-4 space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-bold text-[#1F4FE0] tabular-nums">
-                      {selectedTicket.id}
+                      {selectedTicket.ticketNumber || selectedTicket.id}
                     </span>
                     <span
                       className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
@@ -458,6 +542,7 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
                   <p data-no-translate="true" className="text-xs text-[#5B6B7C] leading-relaxed line-clamp-2">
                     {selectedTicket.description}
                   </p>
+                  <p className="text-[11px] text-[#5B6B7C] font-mono tabular-nums">SLA remaining: {selectedTicket.slaHoursRemaining != null && Number.isFinite(selectedTicket.slaHoursRemaining) ? `${selectedTicket.slaHoursRemaining}h` : '—'} · AI confidence: {selectedTicket.fusionScore != null && Number.isFinite(selectedTicket.fusionScore) && selectedTicket.fusionScore > 0 ? `${Math.round(selectedTicket.fusionScore * 100)}%` : '—'}</p>
 
                   <button
                     type="button"
@@ -470,7 +555,7 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
                 </div>
               ) : (
                 <div className="rounded-xl border border-[#DDE3EA] bg-white p-6 text-center text-sm text-[#5B6B7C]">
-                  No open complaints match this filter.
+                  {busy ? 'Loading live map results…' : 'No complaints match this ward and filter selection.'}
                 </div>
               )}
 
@@ -501,7 +586,7 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
                       >
                         <div className="min-w-0">
                           <p className="font-mono text-xs font-bold text-[#0F1B2A] tabular-nums">
-                            {c.id}
+                            {c.ticketNumber || c.id}
                           </p>
                           <p data-no-translate="true" className="text-xs text-[#44546A] truncate">{c.ward}</p>
                         </div>
@@ -520,12 +605,8 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
           {mode === 'fairness' && (
             <div className="space-y-3">
               <div className="rounded-xl border border-[#DDE3EA] bg-[#F5F7FA] p-4 text-xs text-[#44546A] leading-relaxed">
-                <strong className="text-[#0F1B2A] block mb-1">
-                  Why Normalize for Reporting Bias?
-                </strong>
-                Raw complaint counts often favor affluent wards with higher smartphone adoption.
-                The Population-Normalized Need Index adjusts for ward density so underserved areas
-                receive proactive inspections.
+                <strong className="text-[#0F1B2A] block mb-1">{USE_MOCK_API ? 'Why Normalize for Reporting Bias?' : 'Ward Reporting Volume'}</strong>
+                {USE_MOCK_API ? 'Raw complaint counts often favor affluent wards with higher smartphone adoption. The Population-Normalized Need Index adjusts for ward density so underserved areas receive proactive inspections.' : 'Live PostGIS analytics provide reported complaint totals and active workload. Population-adjusted need scoring is not available from the current backend.'}
               </div>
 
               {fairnessRanking.map((item) => (
@@ -537,11 +618,11 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
                     <div>
                       <h4 className="text-sm font-bold text-[#0F1B2A]">{item.ward}</h4>
                       <p className="text-xs text-[#5B6B7C]">
-                        Pop. ~{item.populationK}k • Raw Tickets: {item.rawCount}
+                        {USE_MOCK_API ? `Pop. ~${item.populationK}k • Raw Tickets: ${item.rawCount}` : `Raw reports: ${item.rawCount}`}
                       </p>
                     </div>
                     <span className="font-mono text-base font-bold text-[#1F4FE0] tabular-nums">
-                      {item.adjustedScore}
+                      {item.rawCount}
                     </span>
                   </div>
 
@@ -550,7 +631,7 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
                       className={`h-full rounded-full ${
                         item.underReported ? 'bg-[#C23B22]' : 'bg-[#1F4FE0]'
                       }`}
-                      style={{ width: `${item.adjustedScore}%` }}
+                      style={{ width: `${USE_MOCK_API ? item.adjustedScore : Math.min(100, item.rawCount)}%` }}
                     />
                   </div>
 
@@ -565,7 +646,8 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
             </div>
           )}
 
-          {mode === 'forecast' && (
+          {mode === 'forecast' && !USE_MOCK_API && <div className="rounded-xl border border-[#DDE3EA] bg-[#F5F7FA] p-4 text-sm leading-relaxed text-[#44546A]">The live backend does not currently expose a 7-day forecast endpoint. This view is available in mock mode only.</div>}
+          {mode === 'forecast' && USE_MOCK_API && (
             <div className="space-y-3">
               {forecastList.map((item) => {
                 const isScheduled = Boolean(scheduledWards[item.ward]);

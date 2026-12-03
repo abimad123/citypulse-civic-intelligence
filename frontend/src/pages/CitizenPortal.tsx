@@ -29,6 +29,7 @@ import {
   type IndianLocationValue,
 } from '../components/common/IndianLocationSelector';
 import { EvidencePhotoGallery } from '../components/common/EvidencePhotoGallery';
+import { createComplaint, USE_MOCK_API, fetchComplaintTimeline } from '../services/api';
 
 export interface CitizenPortalProps {
   complaints: CivicComplaint[];
@@ -47,6 +48,7 @@ interface CapturedPhoto {
   url: string;
   name: string;
   source: 'upload' | 'camera' | 'sample';
+  file?: File;
 }
 
 // Evaluator Field Samples
@@ -230,6 +232,9 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
 }) => {
   const activeTab = defaultSubTab;
   const [submissionSuccess, setSubmissionSuccess] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [timeline, setTimeline] = useState<Record<string, Record<string, unknown>[]>>({});
 
   // Section 1: Visual Evidence (Up to 5 Photos)
   const [photos, setPhotos] = useState<CapturedPhoto[]>([]);
@@ -390,6 +395,7 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
         url,
         name: file.name,
         source: 'upload',
+        file,
       });
     });
   };
@@ -491,13 +497,44 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
   }, [complaints, location.ward, location.city, aiTriage.category]);
 
   // Submit Complaint Handler
-  const handleSubmitReport = (e: React.FormEvent) => {
+  const handleSubmitReport = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!description.trim()) {
       alert('Please provide a brief description of the civic incident.');
       return;
     }
 
+    setSubmitError('');
+    if (!USE_MOCK_API) {
+      setIsSubmitting(true);
+      try {
+        const saved = await createComplaint({
+          title: `${aiTriage.category} reported near ${location.landmark || location.ward || location.district}`,
+          description: description.trim(), reportedCategory: aiTriage.category,
+          lat: location.lat ?? 30.9025, lng: location.lng ?? 75.8589, ward: location.ward, city: location.city,
+          state: location.state, district: location.district, pincode: location.pincode,
+          landmark: location.landmark, issueDuration: duration, contactPhone: phone,
+          allowCallVerification, nearSchoolOrHospital, trafficBlocked, openHazard,
+          images: (await Promise.all(photos.slice(0, 5).map(async (p) => {
+            if (p.file) return p.file;
+            if (p.source !== 'camera' || !p.url.startsWith('data:')) return null;
+            const blob = await (await fetch(p.url)).blob();
+            return new File([blob], p.name, { type: blob.type || 'image/jpeg' });
+          }))).filter((f): f is File => Boolean(f)),
+        });
+        onAddComplaint?.(saved);
+        setSubmissionSuccess(saved.ticketNumber || saved.id);
+        setPhotos([]);
+        setDescription('');
+        deleteRecording();
+        onNavigateSubRoute?.('submission');
+      } catch (err) {
+        setSubmitError(err instanceof Error ? err.message : 'Unable to submit this report.');
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
     const newTicketId = `TKT-2026-${Math.floor(1000 + Math.random() * 9000)}`;
     const nowIso = new Date().toISOString();
 
@@ -572,8 +609,19 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
     });
   }, [complaints, statusFilter]);
 
+  const loadTimeline = async (id: string) => {
+    if (USE_MOCK_API || timeline[id]) return;
+    try {
+      const data = await fetchComplaintTimeline(id);
+      setTimeline((prev) => ({ ...prev, [id]: Array.isArray(data) ? data as Record<string, unknown>[] : [] }));
+    } catch {
+      setTimeline((prev) => ({ ...prev, [id]: [] }));
+    }
+  };
+
   return (
     <div className="w-full space-y-6 antialiased pb-12">
+      {submitError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{submitError}</p>}
       {/* Confirmation Alert Banner */}
       {submissionSuccess && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 flex items-center justify-between text-xs text-emerald-900">
@@ -939,10 +987,10 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
             <div className="block lg:hidden">
               <button
                 type="submit"
-                disabled={!description.trim()}
+                disabled={!description.trim() || isSubmitting}
                 className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#1F4FE0] py-3 text-sm font-semibold text-white hover:bg-[#1840B8] active:bg-[#14338F] disabled:opacity-50 transition-colors cursor-pointer"
               >
-                <span>Submit Civic Report</span>
+                <span>{isSubmitting ? 'Submitting report…' : 'Submit Civic Report'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -1098,7 +1146,7 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
               <button
                 type="button"
                 onClick={handleSubmitReport}
-                disabled={!description.trim()}
+                disabled={!description.trim() || isSubmitting}
                 className="w-full hidden lg:flex items-center justify-center gap-2 rounded-xl bg-[#1F4FE0] py-3 text-sm font-semibold text-white hover:bg-[#1840B8] active:bg-[#14338F] disabled:opacity-50 transition-colors cursor-pointer shadow-sm shadow-[#1F4FE0]/25"
               >
                 <span>Submit Civic Report</span>
@@ -1198,6 +1246,10 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
             ) : (
               filteredSubmissions.map((ticket) => {
                 const isExpanded = expandedTicketId === ticket.id;
+                const toggleTicket = () => {
+                  setExpandedTicketId(isExpanded ? null : ticket.id);
+                  if (!isExpanded) void loadTimeline(ticket.id);
+                };
                 const stageInfo = STAGE_META[ticket.stage];
                 const priorityInfo = getPriorityLabel(ticket.priority);
                 const photoUrl =
@@ -1253,7 +1305,7 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
                           <div className="space-y-1.5 min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="cp-mono text-xs font-bold text-[#0F1B2A] bg-[#F5F7FA] border border-[#E3E8EE] px-2 py-0.5 rounded tabular-nums">
-                                {ticket.id}
+                                {ticket.ticketNumber || ticket.id}
                               </span>
                               <span className={`px-2.5 py-0.5 rounded-md border text-xs font-semibold ${stageInfo.tone}`}>
                                 {stageInfo.label}
@@ -1278,14 +1330,14 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
                             </span>
                             <span className="cp-mono text-sm font-bold text-[#0F1B2A] inline-flex items-center gap-1 tabular-nums">
                               <Clock className="w-3.5 h-3.5 text-[#1F4FE0]" strokeWidth={1.75} />
-                              Within {ticket.slaHoursRemaining} hrs
+                              {ticket.slaHoursRemaining == null ? 'SLA deadline unavailable' : `Within ${ticket.slaHoursRemaining} hrs`}
                             </span>
                           </div>
 
                           {ticket.stage === 'Verification Uploaded' ? (
                             <button
                               type="button"
-                              onClick={() => setExpandedTicketId(isExpanded ? null : ticket.id)}
+                              onClick={toggleTicket}
                               className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E9E6A] px-3.5 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#178257] transition-colors cursor-pointer"
                             >
                               <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} />
@@ -1294,7 +1346,7 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
                           ) : (
                             <button
                               type="button"
-                              onClick={() => setExpandedTicketId(isExpanded ? null : ticket.id)}
+                              onClick={toggleTicket}
                               className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDE3EA] bg-white px-3.5 py-2 text-sm font-semibold text-[#1F4FE0] hover:bg-[#F5F7FA] transition-colors cursor-pointer"
                             >
                               <span>{isExpanded ? 'Hide Details' : 'View Details & Timeline'}</span>
@@ -1344,6 +1396,7 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
 
                     {isExpanded && (
                       <div className="p-4 sm:p-5 border-t border-[#E3E8EE] bg-[#F5F7FA] space-y-5">
+                        {!USE_MOCK_API && <div className="rounded-xl border border-[#DDE3EA] bg-white p-4 space-y-2"><h5 className="text-sm font-bold text-[#0F1B2A]">Live Status Timeline</h5>{timeline[ticket.id]?.length ? timeline[ticket.id].map((ev) => <div key={String(ev.id)} className="flex justify-between gap-3 text-xs text-[#44546A]"><span>{String(ev.toStageLabel || ev.eventType || 'Update')} · {String(ev.actor || 'System')}</span><time>{ev.createdAt ? new Date(String(ev.createdAt)).toLocaleString() : ''}</time></div>) : <p className="text-xs text-[#5B6B7C]">Loading or no timeline events are available.</p>}</div>}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                           <div className="rounded-xl border border-[#DDE3EA] bg-white p-4 space-y-3">
                             <h5 className="text-sm font-bold text-[#0F1B2A]">Your Original Report</h5>

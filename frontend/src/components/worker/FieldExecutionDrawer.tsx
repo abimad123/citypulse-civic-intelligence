@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { AuditLogEntry, CivicCategory, CivicComplaint, PriorityTier } from '../../types/civic';
 import { EvidencePhotoGallery } from '../common/EvidencePhotoGallery';
+import { acceptWorkOrder, startWorkOrder, verifyRepair, USE_MOCK_API } from '../../services/api';
 
 export interface FieldExecutionDrawerProps {
   complaint: CivicComplaint | null;
@@ -55,12 +56,17 @@ export const FieldExecutionDrawer: React.FC<FieldExecutionDrawerProps> = ({
   const [afterPhotoUrl, setAfterPhotoUrl] = useState('');
   const [notes, setNotes] = useState('');
   const [showAudit, setShowAudit] = useState(false);
+  const [proofFile, setProofFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
 
   useEffect(() => {
     if (complaint) {
       setAfterPhotoUrl(complaint.afterImageUrl || '');
       setNotes('');
       setShowAudit(false);
+      setProofFile(null);
+      setErr('');
     }
   }, [complaint]);
 
@@ -80,7 +86,23 @@ export const FieldExecutionDrawer: React.FC<FieldExecutionDrawerProps> = ({
     complaint.stage === 'Resolved' ||
     complaint.stage === 'Closed';
 
-  const handleStartWork = () => {
+  const handleStartWork = async () => {
+    if (!USE_MOCK_API) {
+      if (!complaint.workOrderId) return;
+      setBusy(true);
+      setErr('');
+      try {
+        if (complaint.workOrderStatus === 'ASSIGNED') {
+          await acceptWorkOrder(complaint.workOrderId);
+          onUpdateComplaint({ ...complaint, workOrderStatus: 'ACCEPTED' });
+        }
+        await startWorkOrder(complaint.workOrderId);
+        onUpdateComplaint({ ...complaint, stage: 'In Progress', workOrderStatus: 'IN_PROGRESS' });
+      } catch (e) {
+        setErr(e instanceof Error ? e.message : 'Unable to start this work order.');
+      } finally { setBusy(false); }
+      return;
+    }
     const entry: AuditLogEntry = {
       timestamp: new Date().toISOString(),
       actor: `${crewLeadName} (${crewBadgeId})`,
@@ -99,10 +121,27 @@ export const FieldExecutionDrawer: React.FC<FieldExecutionDrawerProps> = ({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setProofFile(file);
     setAfterPhotoUrl(URL.createObjectURL(file));
   };
 
-  const handleUploadProof = () => {
+  const handleUploadProof = async () => {
+    if (!USE_MOCK_API) {
+      if (!complaint.workOrderId || !proofFile) {
+        setErr('Upload an after-repair photo before submitting proof.');
+        return;
+      }
+      setBusy(true);
+      setErr('');
+      try {
+        await verifyRepair(complaint.workOrderId, notes.trim() || 'Repair completed and submitted for verification.', [proofFile]);
+        onUpdateComplaint({ ...complaint, afterImageUrl: afterPhotoUrl, stage: 'Verification Uploaded', workOrderStatus: 'SUBMITTED_FOR_VERIFICATION' });
+        onClose();
+      } catch (e) {
+        setErr(e instanceof Error ? e.message : 'Unable to submit repair proof.');
+      } finally { setBusy(false); }
+      return;
+    }
     const finalPhoto = afterPhotoUrl || SAMPLE_AFTER_PHOTO;
     const entry: AuditLogEntry = {
       timestamp: new Date().toISOString(),
@@ -125,11 +164,12 @@ export const FieldExecutionDrawer: React.FC<FieldExecutionDrawerProps> = ({
     <div className="fixed inset-0 z-50 flex justify-end">
       <div className="fixed inset-0 bg-[#0F1B2A]/40" onClick={onClose} />
       <aside data-user-content="true" className="relative z-10 w-full max-w-2xl bg-white border-l border-[#DDE3EA] h-full overflow-y-auto p-5 sm:p-7 space-y-6">
+        {err && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
         <div className="flex items-start justify-between gap-4 pb-5 border-b border-[#E3E8EE]">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span data-no-translate="true" className="font-mono text-sm font-bold text-[#1F4FE0] tabular-nums">
-                {complaint.id}
+                {complaint.ticketNumber || complaint.id}
               </span>
               <span
                 className={`rounded-md border px-2.5 py-0.5 text-xs font-semibold ${PRIORITY_STYLES[complaint.priority]}`}
@@ -138,7 +178,7 @@ export const FieldExecutionDrawer: React.FC<FieldExecutionDrawerProps> = ({
               </span>
               <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#44546A] tabular-nums">
                 <Clock className="w-3.5 h-3.5 text-[#5B6B7C]" strokeWidth={1.75} />
-                {complaint.slaHoursRemaining}h SLA
+                {complaint.slaHoursRemaining == null ? 'SLA unavailable' : `${complaint.slaHoursRemaining}h SLA`}
               </span>
             </div>
             <h2 data-no-translate="true" className="text-xl font-bold text-[#0F1B2A] leading-snug">
@@ -195,10 +235,11 @@ export const FieldExecutionDrawer: React.FC<FieldExecutionDrawerProps> = ({
             <button
               type="button"
               onClick={handleStartWork}
+              disabled={busy}
               className="w-full h-12 rounded-xl bg-[#0F1B2A] text-white text-[15px] font-semibold hover:bg-[#1F4FE0] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
             >
               <Play className="w-4 h-4" strokeWidth={1.75} />
-              <span>Start Repair Work</span>
+              <span>{busy ? 'Starting work…' : 'Start Repair Work'}</span>
             </button>
           </section>
         )}
@@ -266,10 +307,11 @@ export const FieldExecutionDrawer: React.FC<FieldExecutionDrawerProps> = ({
                 <button
                   type="button"
                   onClick={handleUploadProof}
+                  disabled={busy}
                   className="w-full h-12 rounded-xl bg-[#1F4FE0] text-white text-[15px] font-semibold hover:bg-[#1840B8] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} />
-                  <span>Submit Repair Proof</span>
+                  <span>{busy ? 'Submitting proof…' : 'Submit Repair Proof'}</span>
                 </button>
               </>
             )}

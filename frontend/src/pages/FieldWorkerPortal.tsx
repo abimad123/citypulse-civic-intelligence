@@ -156,7 +156,7 @@ const filteredTasks = useMemo(() => {
   return [...list].sort((a, b) => {
     const rankDiff = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
     if (rankDiff !== 0) return rankDiff;
-    return a.slaHoursRemaining - b.slaHoursRemaining;
+    return (a.slaHoursRemaining ?? Number.MAX_SAFE_INTEGER) - (b.slaHoursRemaining ?? Number.MAX_SAFE_INTEGER);
   });
   }, [complaints, activeTab, isArchiveMode, search]);
 
@@ -390,7 +390,7 @@ return (
           </thead>
           <tbody className="divide-y divide-[#E3E8EE]">
             {filteredTasks.map((c) => {
-              const isUrgent = c.slaHoursRemaining <= 6;
+              const isUrgent = c.slaHoursRemaining != null && c.slaHoursRemaining <= 6;
               const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`;
               return (
                 <tr
@@ -399,7 +399,7 @@ return (
                   className="hover:bg-[#F5F7FA]/80 transition-colors cursor-pointer"
                 >
                   <td className="py-3.5 px-3.5 font-mono text-xs font-bold text-[#0F1B2A] tabular-nums whitespace-nowrap">
-                    {c.id}
+                    {c.ticketNumber || c.id}
                   </td>
                   <td className="py-3.5 px-3.5">
                     <div className="flex items-center gap-3">
@@ -431,7 +431,7 @@ return (
                         }`}
                       >
                         <Clock className="w-3 h-3" strokeWidth={1.75} />
-                        {c.slaHoursRemaining}h left
+                        {c.slaHoursRemaining == null ? 'SLA unavailable' : `${c.slaHoursRemaining}h left`}
                       </span>
                     </div>
                   </td>
@@ -474,7 +474,7 @@ return (
 
       <div className="md:hidden space-y-3">
         {filteredTasks.map((c) => {
-          const isUrgent = c.slaHoursRemaining <= 6;
+          const isUrgent = c.slaHoursRemaining != null && c.slaHoursRemaining <= 6;
           const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`;
           return (
             <div
@@ -484,7 +484,7 @@ return (
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-xs font-bold text-[#0F1B2A] tabular-nums">
-                  {c.id}
+                  {c.ticketNumber || c.id}
                 </span>
                 <span
                   className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${PRIORITY_STYLES[c.priority]}`}
@@ -520,7 +520,7 @@ return (
                   }`}
                 >
                   <Clock className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  {c.slaHoursRemaining}h left
+                  {c.slaHoursRemaining == null ? 'SLA unavailable' : `${c.slaHoursRemaining}h left`}
                 </span>
               </div>
 

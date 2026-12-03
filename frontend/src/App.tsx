@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, useNavigate, useParams, Navigate } from 'react-router-dom';
 import {
   ShieldAlert,
@@ -17,6 +17,7 @@ import { AuthModal } from './components/auth/AuthModal';
 import type { CivicComplaint } from './types/civic';
 import { ROLE_LABELS, type UserRole } from './types/auth';
 import { LanguageProvider } from './context/LanguageContext';
+import { fetchComplaints, fetchWorkOrders, USE_MOCK_API } from './services/api';
 
 // Helper for portal descriptive names and role requirements
 const PORTAL_META: Record<TabKey, { name: string; requiredRole: string; description: string }> = {
@@ -66,6 +67,7 @@ const PortalView: React.FC<PortalViewProps> = ({
   const navigate = useNavigate();
   const { user, canAccessPortal, loginAsDemo } = useAuth();
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [liveRows, setLiveRows] = useState<CivicComplaint[] | null>(null);
 
   const validPortals: TabKey[] = ['authority', 'map', 'citizen', 'worker'];
   const activeTab: TabKey =
@@ -73,6 +75,27 @@ const PortalView: React.FC<PortalViewProps> = ({
     (validPortals.includes(portalId as TabKey) ? (portalId as TabKey) : 'citizen');
 
   const portalInfo = PORTAL_META[activeTab] || PORTAL_META.citizen;
+
+  useEffect(() => {
+    if (USE_MOCK_API || !user || !canAccessPortal(activeTab)) {
+      setLiveRows(null);
+      return;
+    }
+    let live = true;
+    const load = activeTab === 'worker' ? fetchWorkOrders() : fetchComplaints();
+    load.then((res) => { if (live) setLiveRows(res.items); }).catch(() => { if (live) setLiveRows([]); });
+    return () => { live = false; };
+  }, [activeTab, user?.id]);
+
+  const rows = liveRows ?? complaints;
+  const addRow = (c: CivicComplaint) => {
+    setLiveRows((prev) => prev ? [c, ...prev] : null);
+    onAddComplaint(c);
+  };
+  const updateRow = (c: CivicComplaint) => {
+    setLiveRows((prev) => prev ? prev.map((x) => x.id === c.id ? c : x) : null);
+    onUpdateComplaint(c);
+  };
 
   // If user is not authenticated or lacks permission, show the official restricted access guard
   if (!user || !canAccessPortal(activeTab)) {
@@ -270,7 +293,7 @@ const PortalView: React.FC<PortalViewProps> = ({
 
   return (
     <AppShell
-      complaints={complaints}
+      complaints={rows}
       activeTab={activeTab}
       subRoute={subRoute}
       workerSubRoute={workerSubRoute}
@@ -302,8 +325,8 @@ const PortalView: React.FC<PortalViewProps> = ({
           navigate('/authority');
         }
       }}
-      onAddComplaint={onAddComplaint}
-      onUpdateComplaint={onUpdateComplaint}
+      onAddComplaint={addRow}
+      onUpdateComplaint={updateRow}
     />
   );
 };

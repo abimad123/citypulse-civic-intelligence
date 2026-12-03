@@ -17,7 +17,7 @@ import type {
   PriorityTier,
 } from '../../types/civic';
 import { WARD_CONFIG } from '../../types/civic';
-import { dispatchFieldCrew, submitHitlDecision } from '../../services/api';
+import { dispatchFieldCrew, submitHitlDecision, USE_MOCK_API } from '../../services/api';
 import { EvidencePhotoGallery } from '../common/EvidencePhotoGallery';
 
 export interface HitlInspectionDrawerProps {
@@ -26,6 +26,7 @@ export interface HitlInspectionDrawerProps {
   onUpdateComplaint: (updated: CivicComplaint) => void;
   officerName?: string;
   officerBadgeId?: string;
+  workers?: Record<string, unknown>[];
 }
 
 const CATEGORIES: CivicCategory[] = [
@@ -86,6 +87,7 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
   onUpdateComplaint,
   officerName = 'Harpreet Singh',
   officerBadgeId = 'MC-OFF-08',
+  workers = [],
 }) => {
   const [photoMode, setPhotoMode] = useState<'original' | 'box' | 'heatmap'>('box');
   const [decisionMode, setDecisionMode] = useState<'confirm' | 'override'>('confirm');
@@ -97,6 +99,8 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
   const [crewId, setCrewId] = useState<string>(CREW_OPTIONS[0].id);
   const [isSaving, setIsSaving] = useState(false);
   const [showAuditTrail, setShowAuditTrail] = useState(false);
+  const [err, setErr] = useState('');
+  const [workerId, setWorkerId] = useState('');
 
   useEffect(() => {
     if (complaint) {
@@ -108,8 +112,13 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
       setReasonCode(REASON_CODES[0]);
       setNotes('');
       setShowAuditTrail(false);
+      setErr('');
     }
   }, [complaint]);
+
+  useEffect(() => {
+    if (!USE_MOCK_API && workers.length && !workerId) setWorkerId(String(workers[0].id));
+  }, [workers, workerId]);
 
   if (!complaint) return null;
 
@@ -119,9 +128,9 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
       ? complaint.imageUrl
       : fallbackUrl;
 
-  const visionPct = Math.round(complaint.visionConfidence * 100);
-  const nlpPct = Math.round(complaint.nlpConfidence * 100);
-  const fusionPct = Math.round(complaint.fusionScore * 100);
+  const visionPct = complaint.visionConfidence == null ? null : Math.round(complaint.visionConfidence * 100);
+  const nlpPct = complaint.nlpConfidence == null ? null : Math.round(complaint.nlpConfidence * 100);
+  const fusionPct = complaint.fusionScore == null ? null : Math.round(complaint.fusionScore * 100);
   const isVerifiedReady = complaint.stage === 'Authority Verified';
 
   const visionOverlay =
@@ -129,7 +138,7 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute left-[18%] top-[24%] w-[52%] h-[48%] border-2 border-[#1F4FE0] rounded-lg bg-[#1F4FE0]/10">
           <span className="inline-flex items-center gap-1.5 -mt-7 bg-[#1F4FE0] text-white px-2.5 py-1 rounded-md text-xs font-mono font-semibold tabular-nums">
-            {complaint.category} {visionPct}%
+            {complaint.category} {visionPct == null ? '—' : `${visionPct}%`}
           </span>
         </div>
       </div>
@@ -162,6 +171,8 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
         complaint
       );
       onUpdateComplaint(updated);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Unable to save triage decision.');
     } finally {
       setIsSaving(false);
     }
@@ -174,6 +185,7 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
         {
           complaintId: complaint.id,
           crewId,
+          ...(workerId ? { workerId } : {}),
           officerName,
           officerBadgeId,
         },
@@ -181,6 +193,8 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
       );
       onUpdateComplaint(updated);
       onClose();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Unable to dispatch this work order.');
     } finally {
       setIsSaving(false);
     }
@@ -190,11 +204,12 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
     <div className="fixed inset-0 z-50 flex justify-end">
       <div className="fixed inset-0 bg-[#0F1B2A]/40" onClick={onClose} />
       <aside data-user-content="true" className="relative z-10 w-full max-w-2xl bg-white border-l border-[#DDE3EA] h-full overflow-y-auto p-5 sm:p-7 space-y-6">
+        {err && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
         <div className="flex items-start justify-between gap-4 pb-5 border-b border-[#E3E8EE]">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
             <span data-no-translate="true" className="font-mono text-sm font-bold text-[#1F4FE0] tabular-nums">
-                {complaint.id}
+                {complaint.ticketNumber || complaint.id}
               </span>
               <span
                 className={`rounded-md border px-2.5 py-0.5 text-xs font-semibold ${PRIORITY_STYLES[complaint.priority]}`}
@@ -203,7 +218,7 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
               </span>
               <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#44546A] tabular-nums">
                 <Clock className="w-3.5 h-3.5 text-[#5B6B7C]" strokeWidth={1.75} />
-                {complaint.slaHoursRemaining}h SLA
+                {complaint.slaHoursRemaining == null ? 'SLA unavailable' : `${complaint.slaHoursRemaining}h SLA`}
               </span>
             </div>
             <h2 data-no-translate="true" className="text-xl font-bold text-[#0F1B2A] leading-snug">
@@ -271,13 +286,13 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <span className="rounded-md border border-[#DDE3EA] bg-white px-2.5 py-1 font-mono text-xs font-semibold text-[#0F1B2A] tabular-nums">
-                Image Match: {visionPct}%
+                Image Match: {visionPct == null ? '—' : `${visionPct}%`}
               </span>
               <span className="rounded-md border border-[#DDE3EA] bg-white px-2.5 py-1 font-mono text-xs font-semibold text-[#0F1B2A] tabular-nums">
-                Text Urgency: {nlpPct}%
+                Text Urgency: {nlpPct == null ? '—' : `${nlpPct}%`}
               </span>
               <span className="rounded-md border border-[#1F4FE0]/30 bg-[#EAF0FF] px-2.5 py-1 font-mono text-xs font-semibold text-[#1F4FE0] tabular-nums">
-                Overall AI Score: {fusionPct}%
+                Overall AI Score: {fusionPct == null ? '—' : `${fusionPct}%`}
               </span>
             </div>
           </div>
@@ -460,20 +475,26 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
 
           <div className="flex flex-col sm:flex-row gap-3">
             <select
-              value={crewId}
-              onChange={(e) => setCrewId(e.target.value)}
+              value={workerId || crewId}
+              onChange={(e) => {
+                setCrewId(USE_MOCK_API ? e.target.value : '');
+                setWorkerId(USE_MOCK_API ? '' : e.target.value);
+              }}
               className="flex-1 h-11 rounded-lg border border-[#DDE3EA] bg-white px-3 text-sm font-medium text-[#0F1B2A] focus:border-[#1F4FE0] focus:outline-none"
             >
-              {CREW_OPTIONS.map((crew) => (
+              {!USE_MOCK_API ? workers.map((w) => (
+                <option key={String(w.id)} value={String(w.id)}>{String(w.name)} • {String(w.badgeId)}</option>
+              )) : CREW_OPTIONS.map((crew) => (
                 <option key={crew.id} value={crew.id}>
                   {crew.label}
                 </option>
               ))}
+              {!USE_MOCK_API && !workers.length && <option value="">No eligible workers available</option>}
             </select>
 
             <button
               type="button"
-              disabled={isSaving}
+              disabled={isSaving || (!USE_MOCK_API && !workerId)}
               onClick={handleDispatch}
               className="h-11 px-5 rounded-lg bg-[#0F1B2A] text-white text-sm font-semibold hover:bg-[#1F4FE0] disabled:opacity-50 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer shrink-0"
             >

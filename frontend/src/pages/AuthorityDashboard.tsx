@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BarChart3,
@@ -30,6 +30,7 @@ import type {
   TicketStage,
 } from '../types/civic';
 import { HitlInspectionDrawer } from '../components/authority/HitlInspectionDrawer';
+import { fetchAuthorityAnalytics, fetchAuthorityWorkers, fetchSlaAnalytics, fetchWardAnalytics, USE_MOCK_API } from '../services/api';
 
 export interface AuthorityDashboardProps {
   complaints: CivicComplaint[];
@@ -138,6 +139,26 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
   const [wardFilter, setWardFilter] = useState<string>('ALL');
   const [departmentFilter, setDepartmentFilter] = useState<Department | null>(null);
   const [search, setSearch] = useState('');
+  const [workers, setWorkers] = useState<Record<string, unknown>[]>([]);
+  const [wardData, setWardData] = useState<{ wardId?: string | null; ward: string; total: number; open: number; overdueOpen: number }[]>([]);
+  const [dashData, setDashData] = useState<Record<string, unknown> | null>(null);
+  const [slaData, setSlaData] = useState<Record<string, unknown> | null>(null);
+  const [analyticsErr, setAnalyticsErr] = useState('');
+
+  useEffect(() => {
+    if (USE_MOCK_API) return;
+    let live = true;
+    Promise.all([fetchAuthorityWorkers(), fetchAuthorityAnalytics(), fetchWardAnalytics(), fetchSlaAnalytics()]).then(([ws, ds, wr, sl]) => {
+      if (!live) return;
+      setWorkers(ws);
+      setDashData(ds as Record<string, unknown>);
+      setSlaData(sl as Record<string, unknown>);
+      const data = wr && typeof wr === 'object' && 'wards' in wr ? (wr as { wards?: unknown[] }).wards : [];
+      setWardData(Array.isArray(data) ? data as typeof wardData : []);
+      setAnalyticsErr('');
+    }).catch((e) => { if (live) setAnalyticsErr(e instanceof Error ? e.message : 'Unable to load live analytics.'); });
+    return () => { live = false; };
+  }, []);
 
   const selectedTicket = useMemo(
     () => complaints.find((c) => c.id === selectedComplaintId) ?? null,
@@ -158,10 +179,19 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
       (c) => c.stage === 'Authority Verified'
     ).length;
     const lowConf = jurisdictionComplaints.filter(
-      (c) => c.fusionScore < 0.8 || c.visionConfidence < 0.8
+      (c) => (c.fusionScore != null && c.fusionScore < 0.8) || (c.visionConfidence != null && c.visionConfidence < 0.8)
     ).length;
-    return { unverified, p1Count, readyAssign, lowConf, slaRate: '98.4%' };
-  }, [jurisdictionComplaints]);
+    const totals = dashData?.totals as Record<string, number> | undefined;
+    const priorities = dashData?.openByPriority as Record<string, number> | undefined;
+    const rate = slaData?.complianceRate;
+    return {
+      unverified: USE_MOCK_API || wardFilter !== 'ALL' ? unverified : Number(totals?.pendingTriageReview ?? 0),
+      p1Count: USE_MOCK_API || wardFilter !== 'ALL' ? p1Count : Number(priorities?.P1_CRITICAL ?? 0),
+      readyAssign: USE_MOCK_API || wardFilter !== 'ALL' ? readyAssign : Number(totals?.awaitingAssignment ?? 0),
+      lowConf,
+      slaRate: USE_MOCK_API ? '98.4%' : typeof rate === 'number' && Number.isFinite(rate) ? `${(rate * 100).toFixed(1)}%` : '—',
+    };
+  }, [jurisdictionComplaints, dashData, slaData, wardFilter]);
 
   const filteredComplaints = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -185,36 +215,54 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
 
   const departmentChartData = useMemo(
     () =>
-      DEPARTMENTS.map((dept) => ({
+      !USE_MOCK_API && wardFilter === 'ALL' && Array.isArray(dashData?.departmentWorkload)
+        ? (dashData.departmentWorkload as { department: string; openComplaints: number }[]).map((d) => ({ name: d.department, count: Number(d.openComplaints) || 0 }))
+        : DEPARTMENTS.map((dept) => ({
         name: dept.split(' & ')[0],
         count: jurisdictionComplaints.filter(
           (c) => c.department === dept && c.stage !== 'Resolved' && c.stage !== 'Closed'
         ).length,
       })),
-    [jurisdictionComplaints]
+    [jurisdictionComplaints, dashData, wardFilter]
   );
 
   const priorityChartData = useMemo(
     () =>
-      PRIORITIES.map((tier) => ({
+      !USE_MOCK_API && wardFilter === 'ALL' && dashData?.openByPriority && typeof dashData.openByPriority === 'object'
+        ? PRIORITIES.map((tier, i) => {
+          const keys = ['P1_CRITICAL', 'P2_HIGH', 'P3_MEDIUM', 'P4_LOW'];
+          const vals = dashData.openByPriority as Record<string, number>;
+          return { name: tier.split(' ')[0], count: Number(vals[keys[i]] ?? 0) || 0 };
+        })
+        : PRIORITIES.map((tier) => ({
         name: tier.split(' ')[0],
         count: jurisdictionComplaints.filter((c) => c.priority === tier).length,
       })),
-    [jurisdictionComplaints]
+    [jurisdictionComplaints, dashData, wardFilter]
   );
 
   const wardBreakdown = useMemo(() => {
+    if (!USE_MOCK_API) return wardData.filter((w) => wardFilter === 'ALL' || w.ward === wardFilter).map((w) => {
+      const items = jurisdictionComplaints.filter((c) => c.ward === w.ward);
+      const scores = items.map((c) => c.fusionScore).filter((x): x is number => x != null && Number.isFinite(x) && x > 0);
+      return {
+        ward: w.ward,
+        total: Number(w.total) || 0,
+        p1: items.filter((c) => c.priority === 'P1 Critical').length,
+        urgentSla: items.filter((c) => c.slaHoursRemaining != null && Number.isFinite(c.slaHoursRemaining) && c.slaHoursRemaining <= 6).length,
+        avgFusion: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length * 100) : null,
+      };
+    });
     const wards = Array.from(new Set(jurisdictionComplaints.map((c) => c.ward)));
     return wards.map((ward) => {
       const items = jurisdictionComplaints.filter((c) => c.ward === ward);
       const p1 = items.filter((c) => c.priority === 'P1 Critical').length;
-      const urgentSla = items.filter((c) => c.slaHoursRemaining <= 6).length;
-      const avgFusion = items.length
-        ? Math.round((items.reduce((acc, c) => acc + c.fusionScore, 0) / items.length) * 100)
-        : 0;
+      const urgentSla = items.filter((c) => c.slaHoursRemaining != null && c.slaHoursRemaining <= 6).length;
+      const scores = items.map((c) => c.fusionScore).filter((x): x is number => x != null && Number.isFinite(x));
+      const avgFusion = scores.length ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 100) : null;
       return { ward, total: items.length, p1, urgentSla, avgFusion };
     });
-  }, [jurisdictionComplaints]);
+  }, [jurisdictionComplaints, wardData, wardFilter]);
 
   const getDuplicateCount = (c: CivicComplaint) => {
     if (c.duplicateCount && c.duplicateCount > 1) return c.duplicateCount;
@@ -247,8 +295,8 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
         c.department,
         c.priority,
         c.stage,
-        `${Math.round(c.fusionScore * 100)}%`,
-        c.slaHoursRemaining,
+        c.fusionScore == null ? '' : `${Math.round(c.fusionScore * 100)}%`,
+        c.slaHoursRemaining ?? '',
         c.createdAt,
       ]
         .map(escape)
@@ -422,6 +470,8 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
         </div>
       </div>
 
+      {analyticsErr && !USE_MOCK_API && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">Live analytics are unavailable: {analyticsErr}</p>}
+
       <div className="rounded-xl border border-[#DDE3EA] bg-[#F5F7FA] px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs sm:text-sm text-[#0F1B2A]">
           <Building2 className="w-4 h-4 text-[#1F4FE0] shrink-0" strokeWidth={1.75} />
@@ -501,7 +551,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
               On Target
             </span>
           </div>
-          <p className="mt-1 text-xs text-[#5B6B7C]">Rolling 30-day window</p>
+          <p className="mt-1 text-xs text-[#5B6B7C]">{USE_MOCK_API ? 'Rolling 30-day window' : 'Resolved complaints with recorded SLA deadlines'}</p>
         </div>
       </div>
 
@@ -573,9 +623,9 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
               </thead>
               <tbody className="divide-y divide-[#E3E8EE]">
                 {filteredComplaints.map((c) => {
-                  const fusionPct = Math.round(c.fusionScore * 100);
-                  const isLowConf = c.fusionScore < 0.8 || c.visionConfidence < 0.8;
-                  const isUrgentSla = c.slaHoursRemaining <= 6;
+                  const fusionPct = c.fusionScore == null ? null : Math.round(c.fusionScore * 100);
+                  const isLowConf = (c.fusionScore != null && c.fusionScore < 0.8) || (c.visionConfidence != null && c.visionConfidence < 0.8);
+                  const isUrgentSla = c.slaHoursRemaining != null && c.slaHoursRemaining <= 6;
                   const dupCount = getDuplicateCount(c);
                   return (
                     <tr
@@ -584,7 +634,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
                       className="hover:bg-[#F5F7FA]/80 transition-colors cursor-pointer"
                     >
                       <td className="py-3.5 px-3.5 font-mono text-xs font-bold text-[#0F1B2A] tabular-nums whitespace-nowrap">
-                        {c.id}
+                        {c.ticketNumber || c.id}
                       </td>
                       <td className="py-3.5 px-3.5">
                         <div className="flex items-center gap-3">
@@ -621,7 +671,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
                                 : 'bg-emerald-50 text-[#1E9E6A] border-emerald-200'
                             }`}
                           >
-                            {fusionPct}%
+                            {fusionPct == null ? '—' : `${fusionPct}%`}
                           </span>
                         </div>
                       </td>
@@ -638,7 +688,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
                             }`}
                           >
                             <Clock className="w-3 h-3" strokeWidth={1.75} />
-                            {c.slaHoursRemaining}h left
+                            {c.slaHoursRemaining == null ? 'SLA unavailable' : `${c.slaHoursRemaining}h left`}
                           </span>
                         </div>
                       </td>
@@ -669,9 +719,9 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
 
           <div className="md:hidden space-y-3">
             {filteredComplaints.map((c) => {
-              const fusionPct = Math.round(c.fusionScore * 100);
-              const isLowConf = c.fusionScore < 0.8 || c.visionConfidence < 0.8;
-              const isUrgentSla = c.slaHoursRemaining <= 6;
+              const fusionPct = c.fusionScore == null ? null : Math.round(c.fusionScore * 100);
+              const isLowConf = (c.fusionScore != null && c.fusionScore < 0.8) || (c.visionConfidence != null && c.visionConfidence < 0.8);
+              const isUrgentSla = c.slaHoursRemaining != null && c.slaHoursRemaining <= 6;
               const dupCount = getDuplicateCount(c);
               return (
                 <div
@@ -681,7 +731,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-bold text-[#0F1B2A] tabular-nums">
-                      {c.id}
+                      {c.ticketNumber || c.id}
                     </span>
                     <span
                       className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${PRIORITY_STYLES[c.priority]}`}
@@ -719,7 +769,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
                           : 'bg-emerald-50 text-[#1E9E6A] border-emerald-200'
                       }`}
                     >
-                      {fusionPct}%
+                      {fusionPct == null ? '—' : `${fusionPct}%`}
                     </span>
                     <span
                       data-ui-translate="true"
@@ -735,7 +785,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
                       }`}
                     >
                       <Clock className="w-3.5 h-3.5" strokeWidth={1.75} />
-                      {c.slaHoursRemaining}h left
+                      {c.slaHoursRemaining == null ? 'SLA unavailable' : `${c.slaHoursRemaining}h left`}
                     </span>
                     {renderRowAction(c)}
                   </div>
@@ -937,7 +987,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
                         {row.urgentSla}
                       </td>
                       <td className="py-3 px-5 font-mono tabular-nums font-semibold text-[#1E9E6A]">
-                        {row.avgFusion}%
+                        {row.avgFusion == null ? '—' : `${row.avgFusion}%`}
                       </td>
                     </tr>
                   ))}
@@ -954,6 +1004,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
         onUpdateComplaint={onUpdateComplaint}
         officerName={officerName}
         officerBadgeId={officerBadgeId}
+        workers={workers}
       />
     </div>
   );

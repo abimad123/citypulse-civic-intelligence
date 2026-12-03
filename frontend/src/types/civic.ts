@@ -38,6 +38,9 @@ export interface AuditLogEntry {
 // Complete Civic Complaint Structure - Full Ticket Model with AI Integration Points
 export interface CivicComplaint {
   id: string;
+  ticketNumber?: string;
+  workOrderId?: string;
+  workOrderStatus?: string;
   title: string;
   description: string;
   category: CivicCategory;
@@ -52,10 +55,11 @@ export interface CivicComplaint {
   imageUrl: string;
   imageUrls?: string[];
   afterImageUrl: string;
-  visionConfidence: number; // AI Computer Vision confidence score (0-1)
-  nlpConfidence: number; // Natural Language Processing classification confidence (0-1)
-  fusionScore: number; // Fused multi-modal confidence score (0-1)
-  slaHoursRemaining: number;
+  visionConfidence: number | null;
+  nlpConfidence: number | null;
+  fusionScore: number | null;
+  slaHoursRemaining: number | null;
+  slaDeadline?: string | null;
   duplicateCount?: number;
   createdAt: string;
   auditLogs: AuditLogEntry[];
