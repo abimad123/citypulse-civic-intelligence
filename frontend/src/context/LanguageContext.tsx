@@ -203,6 +203,20 @@ const words: Record<string, Words> = {
   },
 };
 
+const statusWords: Record<string, Words> = {
+  hi: { 'AI Triaged': words.hi['AI Analyzed'], Assigned: words.hi['Assigned to Field'], 'Decrease text size': 'पाठ छोटा करें', 'Reset text size': 'पाठ का आकार रीसेट करें', 'Increase text size': 'पाठ बड़ा करें', 'Toggle high contrast': 'उच्च कंट्रास्ट बदलें' },
+  pa: { 'AI Triaged': words.pa['AI Analyzed'], Assigned: words.pa['Assigned to Field'], 'Decrease text size': 'ਲਿਖਤ ਛੋਟੀ ਕਰੋ', 'Reset text size': 'ਲਿਖਤ ਦਾ ਆਕਾਰ ਮੁੜ ਸੈੱਟ ਕਰੋ', 'Increase text size': 'ਲਿਖਤ ਵੱਡੀ ਕਰੋ', 'Toggle high contrast': 'ਉੱਚਾ ਕਨਟਰਾਸਟ ਬਦਲੋ' },
+  ml: { 'AI Triaged': words.ml['AI Analyzed'], Assigned: words.ml['Assigned to Field'], 'Decrease text size': 'അക്ഷര വലുപ്പം കുറയ്ക്കുക', 'Reset text size': 'അക്ഷര വലുപ്പം പുനഃക്രമീകരിക്കുക', 'Increase text size': 'അക്ഷര വലുപ്പം കൂട്ടുക', 'Toggle high contrast': 'ഉയർന്ന കോൺട്രാസ്റ്റ് മാറ്റുക' },
+  ta: { 'AI Triaged': words.ta['AI Analyzed'], Assigned: words.ta['Assigned to Field'], 'Decrease text size': 'எழுத்து அளவைக் குறை', 'Reset text size': 'எழுத்து அளவை மீட்டமை', 'Increase text size': 'எழுத்து அளவை அதிகரி', 'Toggle high contrast': 'உயர் மாறுபாட்டை மாற்று' },
+  te: { 'AI Triaged': words.te['AI Analyzed'], Assigned: words.te['Assigned to Field'], 'Decrease text size': 'అక్షర పరిమాణం తగ్గించు', 'Reset text size': 'అక్షర పరిమాణాన్ని రీసెట్ చేయి', 'Increase text size': 'అక్షర పరిమాణం పెంచు', 'Toggle high contrast': 'అధిక కాంట్రాస్ట్ మార్చు' },
+  bn: { 'AI Triaged': words.bn['AI Analyzed'], Assigned: words.bn['Assigned to Field'], 'Decrease text size': 'লেখার আকার কমান', 'Reset text size': 'লেখার আকার পুনরায় সেট করুন', 'Increase text size': 'লেখার আকার বাড়ান', 'Toggle high contrast': 'উচ্চ কনট্রাস্ট পরিবর্তন করুন' },
+  mr: { 'AI Triaged': words.mr['AI Analyzed'], Assigned: words.mr['Assigned to Field'], 'Decrease text size': 'मजकूराचा आकार कमी करा', 'Reset text size': 'मजकूराचा आकार रीसेट करा', 'Increase text size': 'मजकूराचा आकार वाढवा', 'Toggle high contrast': 'उच्च कॉन्ट्रास्ट बदला' },
+  gu: { 'AI Triaged': words.gu['AI Analyzed'], Assigned: words.gu['Assigned to Field'], 'Decrease text size': 'લખાણનું કદ ઘટાડો', 'Reset text size': 'લખાણનું કદ ફરી સેટ કરો', 'Increase text size': 'લખાણનું કદ વધારો', 'Toggle high contrast': 'હાઈ કોન્ટ્રાસ્ટ બદલો' },
+  kn: { 'AI Triaged': words.kn['AI Analyzed'], Assigned: words.kn['Assigned to Field'], 'Decrease text size': 'ಪಠ್ಯದ ಗಾತ್ರ ಕಡಿಮೆಮಾಡಿ', 'Reset text size': 'ಪಠ್ಯದ ಗಾತ್ರ ಮರುಹೊಂದಿಸಿ', 'Increase text size': 'ಪಠ್ಯದ ಗಾತ್ರ ಹೆಚ್ಚಿಸಿ', 'Toggle high contrast': 'ಹೆಚ್ಚಿನ ಕಾಂಟ್ರಾಸ್ಟ್ ಬದಲಿಸಿ' },
+};
+
+Object.entries(statusWords).forEach(([code, val]) => Object.assign(words[code], val));
+
 interface Ctx {
   code: string;
   lang: LanguageOption;
@@ -228,6 +242,11 @@ const attrShownMap = new WeakMap<Element, Map<string, string>>();
 const attrTargets = new WeakMap<Element, Map<string, Target>>();
 const targets = new Set<Target>();
 const cacheKey = (code: string) => `cp_tr_${code}`;
+const canTranslate = (el: Element) => {
+  if (el.closest('script,style,noscript,code,pre,svg,input,textarea,select,[contenteditable="true"],[data-no-translate="true"],[data-user-content="true"],[aria-hidden="true"]')) return false;
+  return Boolean(el.closest('[data-ui-translate="true"],nav,header,footer,aside,button,h1,h2,h3,h4,h5,h6,[role="navigation"],[role="tablist"],th'));
+};
+const canBatchTranslate = (el: Element) => Boolean(el.closest('[data-ui-translate="true"]'));
 const getCache = (code: string): Words => {
   try { return JSON.parse(localStorage.getItem(cacheKey(code)) || '{}') as Words; } catch { return {}; }
 };
@@ -335,7 +354,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       pending.set(key, set);
     };
     const runAttr = (el: Element) => {
-      if (el.closest('script,style,noscript,code,pre,svg,textarea,[contenteditable="true"],[data-no-translate="true"],[aria-hidden="true"]')) return;
+      if (!canTranslate(el)) return;
       ['aria-label', 'title', 'placeholder', 'alt'].forEach((attr) => {
         const cur = el.getAttribute(attr);
         if (cur === null) return;
@@ -350,13 +369,13 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           putAttr(el, attr, base, val);
           return;
         }
-        if (el.getClientRects().length) addPending(base, attrTarget(el, attr));
+        if (canBatchTranslate(el) && el.getClientRects().length) addPending(base, attrTarget(el, attr));
       });
     };
     const run = (node: Node) => {
       if (node.nodeType !== Node.TEXT_NODE || !node.parentElement) return;
       const el = node.parentElement;
-      if (el.closest('script,style,noscript,code,pre,svg,textarea,[contenteditable="true"],[data-no-translate="true"],[aria-hidden="true"]')) return;
+      if (!canTranslate(el)) return;
       const text = node as Text;
       const base = baseOf(text);
       const a = trim(base);
@@ -370,7 +389,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         put(text, base, val);
         return;
       }
-      if (el.getClientRects().length) {
+      if (canBatchTranslate(el) && el.getClientRects().length) {
         let target = textTargets.get(text);
         if (!target) {
           target = { node: text };
@@ -381,6 +400,11 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     };
     const walk = (root: Node, isNew = false) => {
+      if (root.nodeType === Node.TEXT_NODE) {
+        if (isNew) added.add(root as Text);
+        run(root);
+        return;
+      }
       if (root.nodeType === Node.ELEMENT_NODE) runAttr(root as Element);
       const els = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
       let el: Node | null;
@@ -467,7 +491,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       if ((added.size || pending.size) && code !== 'en') queue();
       added.clear();
     });
-    if (code !== 'en') obs.observe(body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['aria-label', 'title', 'placeholder', 'alt'] });
+    if (code !== 'en') obs.observe(body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['aria-label', 'title', 'placeholder', 'alt', 'data-ui-translate', 'data-user-content'] });
     return () => {
       dead = true;
       abort.abort();

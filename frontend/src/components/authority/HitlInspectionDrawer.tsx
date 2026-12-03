@@ -189,7 +189,7 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div className="fixed inset-0 bg-[#0F1B2A]/40" onClick={onClose} />
-      <aside className="relative z-10 w-full max-w-2xl bg-white border-l border-[#DDE3EA] h-full overflow-y-auto p-5 sm:p-7 space-y-6">
+      <aside data-user-content="true" className="relative z-10 w-full max-w-2xl bg-white border-l border-[#DDE3EA] h-full overflow-y-auto p-5 sm:p-7 space-y-6">
         <div className="flex items-start justify-between gap-4 pb-5 border-b border-[#E3E8EE]">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">

@@ -423,7 +423,7 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
           {mode === 'clusters' && (
             <>
               {selectedTicket ? (
-                <div className="rounded-xl border border-[#DDE3EA] bg-white p-4 space-y-3.5">
+                <div data-user-content="true" className="rounded-xl border border-[#DDE3EA] bg-white p-4 space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-bold text-[#1F4FE0] tabular-nums">
                       {selectedTicket.id}

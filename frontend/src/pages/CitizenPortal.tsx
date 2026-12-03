@@ -1231,6 +1231,7 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
 
                 return (
                   <div
+                    data-user-content="true"
                     key={ticket.id}
                     className="rounded-xl border border-[#DDE3EA] bg-white overflow-hidden transition-colors hover:border-[#CBD3DD]"
                   >

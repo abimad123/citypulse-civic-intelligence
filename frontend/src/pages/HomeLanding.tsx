@@ -442,6 +442,7 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
 
         {/* Header */}
         <header
+          data-ui-translate="true"
           className={`sticky top-0 z-50 transition-all duration-200 backdrop-blur-md ${isScrolled
             ? 'border-b border-[#DDE3EA] bg-white/95 shadow-[0_1px_12px_rgba(15,27,42,0.05)]'
             : 'border-b border-[#E3E8EE] bg-white/85'
@@ -495,7 +496,7 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
 
               {user ? (
                 <div className="flex items-center gap-2 pl-1">
-                  <span className="text-xs font-semibold text-[#0F1B2A]">{user.name}</span>
+                  <span data-user-content="true" className="text-xs font-semibold text-[#0F1B2A]">{user.name}</span>
                   <span className="cp-mono text-[10px] px-2 py-0.5 rounded-full border border-[#DDE3EA] bg-[#F5F7FA] text-[#44546A] capitalize">
                     {user.role}
                   </span>
@@ -640,7 +641,7 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
                         }}
                         className={`w-full flex items-center justify-center rounded-lg border border-[#CBD3DD] bg-white py-2.5 text-sm font-semibold text-[#C23B22] hover:bg-red-50 hover:border-[#C23B22]/40 transition-colors cursor-pointer ${focus}`}
                       >
-                        Sign out ({user.name})
+                        Sign out (<span data-user-content="true">{user.name}</span>)
                       </button>
                     ) : (
                       <button
@@ -661,7 +662,7 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
           </AnimatePresence>
         </header>
 
-        <main id="main-content" tabIndex={-1}>
+        <main id="main-content" tabIndex={-1} data-ui-translate="true">
           {/* Hero */}
           <section className="home-hero" aria-labelledby="home-title">
             <div className="home-hero-inner">
@@ -1009,7 +1010,7 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
 
         </main>
 
-        <footer className="city-footer">
+        <footer data-ui-translate="true" className="city-footer">
           <video ref={vid} autoPlay loop muted playsInline preload="metadata" aria-hidden="true" tabIndex={-1} className="city-footer-video">
             <source src="https://assets.appitstudio.com/cooldock/d3ec9e209bedbef0/images/cooldock/hero/scene-optimized.mp4" type="video/mp4" />
           </video>

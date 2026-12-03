@@ -45,10 +45,11 @@ export interface ApiUser {
   role: 'citizen' | 'authority' | 'worker' | 'admin';
   badgeId: string;
   department?: string;
+  ulb?: string;
   ward?: string;
   phone?: string;
-  preferences?: Record<string, unknown>;
-  jurisdictions?: unknown[];
+  preferences?: Record<string, unknown> & { city?: string };
+  jurisdictions?: { municipality?: string | null; ward?: string | null }[];
 }
 
 export interface ComplaintInput {

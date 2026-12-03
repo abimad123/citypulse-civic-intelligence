@@ -163,7 +163,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     <div className="flex flex-col h-screen bg-[#F8FAFC] text-[#0F1B2A] antialiased selection:bg-[#1F4FE0] selection:text-white">
       <a className="a11y-skip" href="#main-content">Skip to Main Content</a>
       {/* Header */}
-      <header className="flex h-14 items-center justify-between px-4 sm:px-6 border-b border-[#E3E8EE] bg-white shrink-0 z-50">
+      <header data-ui-translate="true" className="flex h-14 items-center justify-between px-4 sm:px-6 border-b border-[#E3E8EE] bg-white shrink-0 z-50">
         <div className="flex items-center gap-3">
           {/* Mobile menu */}
           <button
@@ -217,6 +217,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       <div className="flex flex-1 overflow-hidden">
         {/* Desktop sidebar */}
         <aside
+          data-ui-translate="true"
           className={`${isCollapsed ? 'w-[72px]' : 'w-64'} hidden md:flex border-r border-[#E3E8EE] bg-white flex-col justify-between shrink-0 overflow-x-hidden transition-[width] duration-200 ease-in-out`}
         >
           {/* Sidebar content (unchanged) */}
@@ -364,6 +365,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               isCollapsed ? (
                 <div className="flex flex-col items-center gap-2.5 py-3">
                   <div
+                    data-user-content="true"
                     title={`${user.name} (${user.badgeId})`}
                     className="h-9 w-9 rounded-lg bg-[#0F1B2A] text-white text-xs font-semibold flex items-center justify-center shrink-0"
                   >
@@ -392,7 +394,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p data-no-translate="true" className="text-xs font-bold text-[#0F1B2A] truncate">{user.name}</p>
-                      <p className="text-[11px] text-[#5B6B7C] capitalize truncate">
+                      <p data-user-content="true" className="text-[11px] text-[#5B6B7C] capitalize truncate">
                         {user.role} {user.ward ? <>• <span data-no-translate="true">{user.ward}</span></> : ''}
                       </p>
                     </div>
@@ -430,7 +432,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         {isDrawerOpen && (
           <div className="fixed inset-0 z-40 flex">
             <div className="fixed inset-0 bg-[#0F1B2A]/40" onClick={() => setIsDrawerOpen(false)} />
-            <aside className="relative w-64 max-w-xs bg-white border-r border-[#E3E8EE] transform transition-transform duration-200 ease-in-out">
+            <aside data-ui-translate="true" className="relative w-64 max-w-xs bg-white border-r border-[#E3E8EE] transform transition-transform duration-200 ease-in-out">
               <div className="p-3 space-y-1">
                 <div className="flex items-center justify-between mb-2">
                   <button onClick={() => { onNavigateHome(); setIsDrawerOpen(false); }} className="flex-1 flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-[#5B6B7C] hover:bg-[#F5F7FA] hover:text-[#0F1B2A] border border-dashed border-[#CBD3DD]">
@@ -518,7 +520,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     <div className="flex items-center justify-between">
                       <div className="min-w-0 pr-2">
                         <p data-no-translate="true" className="text-xs font-bold text-[#0F1B2A] truncate">{user.name}</p>
-                        <p className="text-[11px] text-[#5B6B7C] capitalize truncate">{user.role} {user.ward ? `• ${user.ward}` : ''}</p>
+                        <p data-user-content="true" className="text-[11px] text-[#5B6B7C] capitalize truncate">{user.role} {user.ward ? `• ${user.ward}` : ''}</p>
                       </div>
                       <span data-no-translate="true" className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-[#DDE3EA] bg-white text-[#44546A] font-medium shrink-0">{user.badgeId}</span>
                     </div>
@@ -541,7 +543,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       </div>
 
       {/* Mobile bottom tab bar */}
-      <nav className="md:hidden fixed inset-x-0 bottom-0 z-40 h-14 bg-white/95 backdrop-blur border-t border-[#E3E8EE] flex justify-around items-center">
+      <nav data-ui-translate="true" className="md:hidden fixed inset-x-0 bottom-0 z-40 h-14 bg-white/95 backdrop-blur border-t border-[#E3E8EE] flex justify-around items-center">
         <button onClick={onNavigateHome} className="flex flex-col items-center text-[#5B6B7C] hover:text-[#0F1B2A]">
           <ArrowLeft className="w-5 h-5" strokeWidth={1.75} />
           <span className="text-xs">Home</span>

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { AuthUser, UserRole, CitizenPreferences } from '../types/auth';
-import { apiLogin, apiRegister, apiMe, apiLogout, saveTokens, USE_MOCK_API } from '../services/api';
+import { apiLogin, apiRegister, apiMe, apiLogout, saveTokens, USE_MOCK_API, type ApiUser } from '../services/api';
 
 export const DEMO_ACCOUNTS: Partial<Record<UserRole, AuthUser>> = {
   citizen: {
@@ -48,6 +48,13 @@ export const DEMO_ACCOUNTS: Partial<Record<UserRole, AuthUser>> = {
   },
 };
 
+const fromApi = (u: ApiUser): AuthUser => ({
+  ...u,
+  role: u.role,
+  ulb: u.ulb || u.jurisdictions?.find((j) => j.municipality)?.municipality || u.preferences?.city,
+  jurisdictions: u.jurisdictions || [],
+});
+
 interface AuthContextType {
   user: AuthUser | null;
   login: (email: string, password: string, role?: UserRole) => Promise<boolean>;
@@ -64,6 +71,7 @@ const STORAGE_KEY = 'citypulse_auth_user';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(() => {
+    if (!USE_MOCK_API) return null;
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       return saved ? JSON.parse(saved) : null;
@@ -73,8 +81,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   useEffect(() => {
-    if (USE_MOCK_API || !localStorage.getItem('citypulse_access_token')) return;
-    apiMe().then((u) => setUser(u as AuthUser)).catch(() => {
+    if (USE_MOCK_API) return;
+    if (!localStorage.getItem('citypulse_access_token')) {
+      localStorage.removeItem(STORAGE_KEY);
+      setUser(null);
+      return;
+    }
+    apiMe().then((u) => setUser(fromApi(u))).catch(() => {
       saveTokens(null);
       localStorage.removeItem(STORAGE_KEY);
       setUser(null);
@@ -103,7 +116,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (email: string, password: string, roleFallback: UserRole = 'citizen') => {
     if (!USE_MOCK_API) {
       const next = await apiLogin(email, password);
-      setUser(next as AuthUser);
+      setUser(fromApi(next));
       return true;
     }
     // Check if matches any demo account
@@ -155,7 +168,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const registerCitizen = async (name: string, email: string, password: string, ward?: string) => {
     if (!USE_MOCK_API) {
       const next = await apiRegister(name, email, password, ward);
-      setUser(next as AuthUser);
+      setUser(fromApi(next));
       return;
     }
     const newUser: AuthUser = {

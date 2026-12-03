@@ -361,7 +361,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
             </h1>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-[#DDE3EA] bg-[#F5F7FA] text-xs font-medium text-[#0F1B2A]">
               <ShieldCheck className="w-3.5 h-3.5 text-[#1F4FE0]" strokeWidth={1.75} />
-              <span className="font-mono text-[11px] tabular-nums">
+              <span data-user-content="true" className="font-mono text-[11px] tabular-nums">
                 {officerName} • {officerBadgeId}
               </span>
             </span>
@@ -644,6 +644,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
                       </td>
                       <td className="py-3.5 px-3.5 whitespace-nowrap text-xs">
                         <span
+                          data-ui-translate="true"
                           className={`inline-flex items-center rounded-md border px-2 py-1 font-medium ${STAGE_STYLES[c.stage]}`}
                         >
                           {c.stage}
@@ -721,6 +722,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
                       {fusionPct}%
                     </span>
                     <span
+                      data-ui-translate="true"
                       className={`rounded-md border px-2 py-0.5 font-medium ${STAGE_STYLES[c.stage]}`}
                     >
                       {c.stage}
@@ -770,7 +772,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
                     <p className="text-xs text-[#5B6B7C] mt-1">Assigned Wards: {crew.wards}</p>
                   </div>
 
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-[#1E9E6A] shrink-0">
+                  <span data-ui-translate="true" className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-[#1E9E6A] shrink-0">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#1E9E6A]" />
                     {crew.status}
                   </span>

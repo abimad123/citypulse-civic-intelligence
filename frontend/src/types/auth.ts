@@ -22,6 +22,7 @@ export interface AuthUser {
   role: UserRole;
   badgeId: string; // e.g. CIT-1042, MC-OFF-08, CREW-RD-04
   department?: string;
+  ulb?: string;
   ward?: string;
   phone?: string;
   preferences?: CitizenPreferences;

@@ -10,7 +10,8 @@ import {
   X,
   ArrowRight,
 } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { DEMO_ACCOUNTS, useAuth } from '../../context/AuthContext';
+import { USE_MOCK_API } from '../../services/api';
 import type { UserRole } from '../../types/auth';
 
 interface AuthModalProps {
@@ -46,6 +47,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   if (!isOpen) return null;
 
   const handleDemoLogin = (role: UserRole) => {
+    if (!USE_MOCK_API) {
+      const email = DEMO_ACCOUNTS[role]?.email;
+      if (!email) return;
+      setTab('signin');
+      setSignInEmail(email);
+      setSignInErrors({});
+      return;
+    }
     try {
       loginAsDemo(role);
       onClose();
@@ -182,6 +191,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F1B2A]/45 backdrop-blur-xs">
       {/* Modal Container: Split-Pane Architectural Layout */}
       <div
+        data-ui-translate="true"
         className="w-full max-w-[820px] overflow-hidden rounded-2xl border border-[#DDE3EA] bg-white shadow-2xl transition-all"
         role="dialog"
         aria-modal="true"
@@ -228,9 +238,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <div className="border-t border-[#DDE3EA] pt-4 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[#5B6B7C]">
-                  Evaluator Quick Access
+                  {USE_MOCK_API ? 'Evaluator Quick Access' : 'Seeded account email'}
                 </span>
-                <span className="cp-mono text-[10px] text-[#1E9E6A] font-medium">1-Click</span>
+                <span className="cp-mono text-[10px] text-[#1E9E6A] font-medium">{USE_MOCK_API ? '1-Click' : 'EMAIL'}</span>
               </div>
 
               <div className="space-y-1.5">
@@ -249,11 +259,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         <p className="text-xs font-semibold text-[#0F1B2A] truncate">
                           {item.label}
                         </p>
-                        <p className="text-[10px] text-[#7A8999] truncate">{item.sub}</p>
+                        <p className="text-[10px] text-[#7A8999] truncate">{USE_MOCK_API ? item.sub : 'Fill seeded email'}</p>
                       </div>
                     </div>
                     <span className="cp-mono text-[10px] text-[#5B6B7C] group-hover:text-[#1F4FE0] font-medium shrink-0">
-                      {item.badge}
+                      {DEMO_ACCOUNTS[item.role]?.badgeId || item.badge}
                     </span>
                   </button>
                 ))}
@@ -297,7 +307,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {/* Mobile Quick Evaluator Buttons (< md only) */}
               <div className="block md:hidden mb-4 p-3 rounded-xl border border-[#E3E8EE] bg-[#F5F7FA] space-y-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B6B7C] block">
-                  Quick Demo Access (1-Click)
+                  {USE_MOCK_API ? 'Quick Demo Access (1-Click)' : 'Fill a seeded demo email'}
                 </span>
                 <div className="grid grid-cols-3 gap-1.5">
                   <button
@@ -398,7 +408,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           }`}
                       />
                       {signInErrors.email && (
-                        <p className="text-xs text-[#C23B22] mt-1.5">{signInErrors.email}</p>
+                        <p data-user-content="true" role="alert" aria-live="polite" className="text-xs text-[#C23B22] mt-1.5">{signInErrors.email}</p>
                       )}
                     </div>
 
@@ -430,7 +440,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         </button>
                       </div>
                       {signInErrors.password && (
-                        <p className="text-xs text-[#C23B22] mt-1.5">{signInErrors.password}</p>
+                        <p data-user-content="true" role="alert" aria-live="polite" className="text-xs text-[#C23B22] mt-1.5">{signInErrors.password}</p>
                       )}
                     </div>
 
@@ -472,7 +482,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           }`}
                       />
                       {signUpErrors.name && (
-                        <p className="text-xs text-[#C23B22] mt-1.5">{signUpErrors.name}</p>
+                        <p data-user-content="true" role="alert" aria-live="polite" className="text-xs text-[#C23B22] mt-1.5">{signUpErrors.name}</p>
                       )}
                     </div>
 
@@ -494,7 +504,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           }`}
                       />
                       {signUpErrors.email && (
-                        <p className="text-xs text-[#C23B22] mt-1.5">{signUpErrors.email}</p>
+                        <p data-user-content="true" role="alert" aria-live="polite" className="text-xs text-[#C23B22] mt-1.5">{signUpErrors.email}</p>
                       )}
                     </div>
 
@@ -510,7 +520,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                             setSignUpPassword(e.target.value);
                             if (signUpErrors.password) setSignUpErrors((prev) => ({ ...prev, password: undefined }));
                           }}
-                          placeholder="At least 6 characters"
+                          placeholder="At least 8 characters with a letter and a number"
                           className={`w-full rounded-lg border px-3 py-2 pr-10 text-sm text-[#0F1B2A] placeholder:text-[#8795A5] transition-colors focus:outline-none ${signUpErrors.password
                             ? 'border-[#C23B22] focus:border-[#C23B22] focus:ring-1 focus:ring-[#C23B22]'
                             : 'border-[#CBD3DD] focus:border-[#1F4FE0] focus:ring-1 focus:ring-[#1F4FE0]'
@@ -526,7 +536,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         </button>
                       </div>
                       {signUpErrors.password && (
-                        <p className="text-xs text-[#C23B22] mt-1.5">{signUpErrors.password}</p>
+                        <p data-user-content="true" role="alert" aria-live="polite" className="text-xs text-[#C23B22] mt-1.5">{signUpErrors.password}</p>
                       )}
                     </div>
 

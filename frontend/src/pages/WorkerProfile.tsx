@@ -140,7 +140,7 @@ export const WorkerProfile: React.FC<WorkerProfileProps> = ({ complaints }) => {
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 data-no-translate="true" className="text-base font-bold text-[#0F1B2A]">{crewName}</h1>
+              <h1 data-user-content="true" className="text-base font-bold text-[#0F1B2A]">{crewName}</h1>
               <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded border border-[#DDE3EA] bg-[#F5F7FA] text-[#1F4FE0] tabular-nums">
                 {crewBadge}
               </span>
@@ -159,7 +159,7 @@ export const WorkerProfile: React.FC<WorkerProfileProps> = ({ complaints }) => {
                 {shiftActive ? 'On Shift • GPS Active' : 'Off Shift / Break'}
               </span>
             </div>
-            <p data-no-translate="true" className="text-xs text-[#44546A] truncate mt-0.5">
+              <p data-user-content="true" className="text-xs text-[#44546A] truncate mt-0.5">
               Senior Field Technician • Roads &amp; Public Works (Zone-D)
             </p>
           </div>

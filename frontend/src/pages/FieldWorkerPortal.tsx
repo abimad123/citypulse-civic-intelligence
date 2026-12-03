@@ -249,7 +249,7 @@ return (
             </h1>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-[#DDE3EA] bg-[#F5F7FA] text-xs font-medium text-[#0F1B2A]">
               <Wrench className="w-3.5 h-3.5 text-[#1F4FE0]" strokeWidth={1.75} />
-              <span className="font-mono text-[11px] tabular-nums">
+              <span data-user-content="true" className="font-mono text-[11px] tabular-nums">
                 {crewLeadName} • {crewBadgeId}
               </span>
             </span>
@@ -437,6 +437,7 @@ return (
                   </td>
                   <td className="py-3.5 px-3.5 whitespace-nowrap text-xs">
                     <span
+                      data-ui-translate="true"
                       className={`inline-flex items-center rounded-md border px-2 py-1 font-medium ${STAGE_STYLES[c.stage]}`}
                     >
                       {c.stage}
@@ -508,6 +509,7 @@ return (
 
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span
+                  data-ui-translate="true"
                   className={`rounded-md border px-2 py-0.5 font-medium ${STAGE_STYLES[c.stage]}`}
                 >
                   {c.stage}
