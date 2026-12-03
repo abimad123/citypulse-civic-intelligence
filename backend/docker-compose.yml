@@ -1,13 +1,9 @@
-# Local development database: PostgreSQL 16 + PostGIS 3.4.
-# Creates `citypulse` (development) and `citypulse_test` (integration tests).
-# Credentials are LOCAL DEVELOPMENT ONLY — never reuse them anywhere else.
+name: citypulse
+
 services:
   db:
     image: postgis/postgis:16-3.4
-    # postgis/postgis:16-3.4 publishes linux/amd64 only; required on Apple Silicon (Rosetta/QEMU).
-    # For native arm64 in Docker, swap image to imresamu/postgis:16-3.4 and remove platform.
     platform: linux/amd64
-    container_name: citypulse-db
     restart: unless-stopped
     environment:
       POSTGRES_USER: citypulse
@@ -24,21 +20,82 @@ services:
       timeout: 5s
       retries: 10
 
-  # Optional: run the API in a container too (`docker compose --profile api up --build`).
-  api:
-    profiles: ['api']
+  migrate:
     build: .
-    depends_on:
-      db:
-        condition: service_healthy
     env_file: .env
     environment:
       DATABASE_URL: postgresql://citypulse:citypulse_dev_password@db:5432/citypulse
-      RUN_MIGRATIONS: 'true'
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ['npm', 'run', 'db:deploy']
+    restart: 'no'
+
+  backend:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://citypulse:citypulse_dev_password@db:5432/citypulse
+      LOCAL_UPLOAD_DIR: /app/uploads
+      CORS_ORIGIN: http://localhost:5173,http://localhost:5174,http://localhost:8080
+      AI_PROVIDER: http
+      AI_SERVICE_URL: http://ml:8001
+      AI_SERVICE_API_KEY: ${AI_SERVICE_API_KEY:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     ports:
       - '4000:4000'
     volumes:
       - citypulse_uploads:/app/uploads
+    restart: unless-stopped
+
+  ml:
+    build:
+      context: ..
+      dockerfile: ml/Dockerfile
+    environment:
+      CITYPULSE_ML_HOST: 0.0.0.0
+      CITYPULSE_ML_PORT: 8001
+      AI_SERVICE_API_KEY: ${AI_SERVICE_API_KEY:-}
+    ports:
+      - '8001:8001'
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8001/health', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  seed:
+    build: .
+    env_file: .env
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://citypulse:citypulse_dev_password@db:5432/citypulse
+    depends_on:
+      backend:
+        condition: service_healthy
+    entrypoint: ['npm', 'run', 'db:seed']
+    restart: 'no'
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        VITE_USE_MOCK_API: 'false'
+        VITE_API_BASE_URL: http://localhost:4000/api/v1
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    ports:
+      - '8080:80'
+    restart: unless-stopped
 
 volumes:
   citypulse_pgdata:

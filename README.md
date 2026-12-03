@@ -56,7 +56,7 @@ PORT=4000
 API_VERSION=v1
 DATABASE_URL=postgresql://citypulse:citypulse_dev_password@localhost:5432/citypulse
 TEST_DATABASE_URL=postgresql://citypulse:citypulse_dev_password@localhost:5432/citypulse_test
-CORS_ORIGIN=http://localhost:5173,http://localhost:5174
+CORS_ORIGIN=http://localhost:5173,http://localhost:5174,http://localhost:8080
 JWT_ACCESS_SECRET=<unique generated secret, at least 32 characters>
 JWT_REFRESH_SECRET=<different generated secret, at least 32 characters>
 MEDIA_URL_SECRET=<different generated secret, at least 32 characters>
@@ -65,6 +65,27 @@ SEED_DEMO_PASSWORD=<development password>
 ```
 
 The remaining settings and local defaults are documented in [`backend/.env.example`](backend/.env.example). Do not commit populated environment files or reuse these development credentials outside a local environment.
+
+### One-command Docker startup
+
+After filling the three secrets and `SEED_DEMO_PASSWORD` above, open a terminal in `backend/` and run:
+
+```powershell
+docker compose --env-file .env -p backend down
+docker compose --env-file .env up --build -d
+```
+
+The first command stops the earlier Compose project named `backend`, if you started it before this unified setup. It preserves its database volume. On later starts, use only the second command.
+
+This creates one Docker Desktop project named `citypulse`, with `frontend`, `backend`, `ml`, `db`, `migrate`, and `seed` grouped inside it. It builds and starts PostGIS and the ML bridge, applies database migrations, seeds demo users/data, and serves the frontend and API. Open `http://localhost:8080`; the API is at `http://localhost:4000/api/v1`, ML health is at `http://localhost:8001/health`, and Swagger is at `http://localhost:4000/api/docs`.
+
+```powershell
+docker compose ps
+docker compose logs -f backend frontend ml seed
+docker compose down
+```
+
+The database and uploaded files remain in Docker volumes after `down`. `docker compose down -v` deletes those volumes and all local database/media data. The ML image installs PyTorch and may take several minutes to build. Backend unit tests run without contacting ML; in Compose, inference failures leave reports in the backend's human-review flow.
 
 ### 2. Start PostgreSQL/PostGIS and seed demo records
 
@@ -95,7 +116,7 @@ cd backend
 npm run dev
 ```
 
-The API listens at `http://localhost:4000/api/v1`; Swagger UI is at `http://localhost:4000/api/docs`. The backend defaults to disabled AI inference, which leaves new cases in the manual-review workflow.
+The API listens at `http://localhost:4000/api/v1`; Swagger UI is at `http://localhost:4000/api/docs`. For a host-run backend, `AI_PROVIDER=disabled` leaves new cases in the manual-review workflow. The full Compose stack points the API at its ML container.
 
 ### 4. Connect and run the frontend
 
@@ -114,7 +135,7 @@ npm install
 npm run dev
 ```
 
-Use the Vite URL printed in the terminal (usually `http://localhost:5173`). Port `5174` is also allowed by the backend CORS defaults. Set `VITE_USE_MOCK_API=true` or omit the variable to use the local prototype data and quick demo buttons.
+Use the Vite URL printed in the terminal (usually `http://localhost:5173`). Ports `5174` and `8080` are also allowed by the backend CORS defaults. Set `VITE_USE_MOCK_API=true` or omit the variable to use the local prototype data and quick demo buttons. The full Docker stack serves the frontend at `http://localhost:5173`.
 
 ### Optional: run the local photo model
 
@@ -153,6 +174,8 @@ npm run build
 ```
 
 Backend unit tests do not require a database. Integration tests require the disposable `TEST_DATABASE_URL`; they are not safe to run against production data. The project includes both unit and integration suites in `backend/tests/`.
+
+For a running API, check `http://localhost:4000/api/v1/health` for process liveness and `http://localhost:4000/api/v1/ready` for PostgreSQL/PostGIS readiness. Sign in through `POST /api/v1/auth/login` using a demo email above and the configured seed password, then call `GET /api/v1/auth/me` with its access token. These checks do not invoke ML. `npm run test:unit` runs the 60 backend unit tests. `npm run test:integration` runs real PostgreSQL/PostGIS workflow tests and truncates only the database named by `TEST_DATABASE_URL`; apply Prisma migrations to that test database before running them. If `TEST_DATABASE_URL` is absent, integration tests are skipped by design. The ML container also has a separate health check at `http://localhost:8001/health`.
 
 ## Further documentation
 

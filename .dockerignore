@@ -1,0 +1,13 @@
+.git
+**/node_modules
+**/dist
+**/build
+**/coverage
+**/uploads
+**/uploads-test
+**/.env
+**/.env.*
+!**/.env.example
+**/.venv
+**/__pycache__
+ml/data

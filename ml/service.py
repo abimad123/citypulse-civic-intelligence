@@ -35,6 +35,18 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def do_GET(self):
+        global model
+        if self.path != "/health":
+            self.send_json(404, {"error": "not_found"})
+            return
+        try:
+            if model is None:
+                model = PhotoClassifier(Path(os.environ.get("CITYPULSE_MODEL_PATH", DEFAULT_CHECKPOINT)))
+            self.send_json(200, {"status": "ready", "model": "citypulse-vision"})
+        except Exception:
+            self.send_json(503, {"status": "unavailable"})
+
     def do_POST(self):
         global model
         if self.path != "/v1/classify":
