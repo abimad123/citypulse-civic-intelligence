@@ -139,7 +139,7 @@ export const CitizenProfile: React.FC<CitizenProfileProps> = ({
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-base font-bold text-[#0F1B2A]">{name}</h1>
+              <h1 data-no-translate="true" className="text-base font-bold text-[#0F1B2A]">{name}</h1>
               <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded border border-[#DDE3EA] bg-[#F5F7FA] text-[#1F4FE0] tabular-nums">
                 {user?.badgeId || 'CIT-1042'}
               </span>
@@ -148,7 +148,7 @@ export const CitizenProfile: React.FC<CitizenProfileProps> = ({
                 Verified Resident
               </span>
             </div>
-            <p className="text-xs text-[#44546A] truncate mt-0.5">
+            <p data-no-translate="true" className="text-xs text-[#44546A] truncate mt-0.5">
               {email} • {location.ward || 'Model Town'}
             </p>
           </div>
@@ -390,7 +390,7 @@ export const CitizenProfile: React.FC<CitizenProfileProps> = ({
                           {badge.label}
                         </span>
                       </div>
-                      <p className="text-xs font-medium text-[#44546A] truncate mt-0.5">
+                      <p data-no-translate="true" className="text-xs font-medium text-[#44546A] truncate mt-0.5">
                         {ticket.title}
                       </p>
                     </div>

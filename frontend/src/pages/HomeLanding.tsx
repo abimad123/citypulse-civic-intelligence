@@ -449,6 +449,7 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
         >
           <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
             <button
+              data-no-translate="true"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
               aria-label="CityPulse home"
               className={`flex items-center gap-3 text-left transition-opacity hover:opacity-90 ${focus}`}
@@ -1016,7 +1017,7 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
           <div className="city-footer-content">
             <div className="footer-grid">
               <div className="footer-brand">
-                <a href="#main-content" className="footer-brand-mark" aria-label="CityPulse AI home"><CityPulseLogo size={46} /><span>CityPulse AI</span></a>
+                <a href="#main-content" data-no-translate="true" className="footer-brand-mark" aria-label="CityPulse AI home"><CityPulseLogo size={46} /><span>CityPulse AI</span></a>
                 <p className="footer-brand-title">Your city’s live civic command.</p>
                 <p className="footer-brand-copy">CityPulse brings street-level reporting, AI triage, ward heatmaps, and field crew verification into one unified civic workflow across India.</p>
                 <button onClick={() => navigateTo('citizen')} className={`footer-primary ${focus}`}><ArrowUpRight aria-hidden="true" />Report an Issue</button>

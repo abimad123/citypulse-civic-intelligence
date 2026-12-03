@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Contrast, Languages } from 'lucide-react';
+import { Check, Contrast, Languages, Loader2 } from 'lucide-react';
 import { BHASHINI_PLUGIN_URL, INDIAN_LANGUAGES, useLanguage } from '../../context/LanguageContext';
 import './BhashiniLanguageMenu.css';
 
 export const BhashiniLanguageMenu: React.FC = () => {
-  const { code, lang, setCode } = useLanguage();
+  const { code, lang, setCode, isTranslating } = useLanguage();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement | null>(null);
   const trig = useRef<HTMLButtonElement | null>(null);
@@ -48,6 +48,7 @@ export const BhashiniLanguageMenu: React.FC = () => {
         onClick={() => setOpen((val) => !val)}
       >
         <span className="bhashini-mark" aria-hidden="true"><span>अ</span><span>A</span></span>
+        {isTranslating && <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />}
         <span className="bhashini-code">{code}</span>
       </button>
       {open && (

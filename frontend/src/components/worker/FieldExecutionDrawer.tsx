@@ -128,7 +128,7 @@ export const FieldExecutionDrawer: React.FC<FieldExecutionDrawerProps> = ({
         <div className="flex items-start justify-between gap-4 pb-5 border-b border-[#E3E8EE]">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-sm font-bold text-[#1F4FE0] tabular-nums">
+              <span data-no-translate="true" className="font-mono text-sm font-bold text-[#1F4FE0] tabular-nums">
                 {complaint.id}
               </span>
               <span
@@ -141,11 +141,11 @@ export const FieldExecutionDrawer: React.FC<FieldExecutionDrawerProps> = ({
                 {complaint.slaHoursRemaining}h SLA
               </span>
             </div>
-            <h2 className="text-xl font-bold text-[#0F1B2A] leading-snug">
+            <h2 data-no-translate="true" className="text-xl font-bold text-[#0F1B2A] leading-snug">
               {complaint.title}
             </h2>
             <div className="flex flex-wrap items-center gap-3 text-sm text-[#44546A]">
-              <span className="inline-flex items-center gap-1">
+              <span data-no-translate="true" className="inline-flex items-center gap-1">
                 <MapPin className="w-4 h-4 text-[#5B6B7C]" strokeWidth={1.75} />
                 {complaint.ward} • {complaint.department}
               </span>
@@ -179,7 +179,7 @@ export const FieldExecutionDrawer: React.FC<FieldExecutionDrawerProps> = ({
             images={complaint.imageUrls?.length ? complaint.imageUrls : [beforeUrl]}
             altPrefix={complaint.category}
           />
-          <div className="rounded-xl border border-[#E3E8EE] bg-[#F5F7FA] p-4 text-sm text-[#0F1B2A]">
+          <div data-no-translate="true" className="rounded-xl border border-[#E3E8EE] bg-[#F5F7FA] p-4 text-sm text-[#0F1B2A]">
             {complaint.description}
           </div>
         </section>
@@ -190,7 +190,7 @@ export const FieldExecutionDrawer: React.FC<FieldExecutionDrawerProps> = ({
               Step 2 — Begin On-Site Repair
             </h3>
             <p className="text-sm text-[#44546A]">
-              Confirm arrival at {complaint.ward} and mark this work order In Progress.
+              Confirm arrival at <span data-no-translate="true">{complaint.ward}</span> and mark this work order In Progress.
             </p>
             <button
               type="button"

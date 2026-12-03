@@ -1249,10 +1249,10 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
                                 {priorityInfo.text}
                               </span>
                             </div>
-                            <h4 className="text-base font-bold text-[#0F1B2A] leading-snug">
+                            <h4 data-no-translate="true" className="text-base font-bold text-[#0F1B2A] leading-snug">
                               {ticket.title}
                             </h4>
-                            <p className="text-sm text-[#44546A]">
+                            <p data-no-translate="true" className="text-sm text-[#44546A]">
                               {ticket.ward} • {ticket.department}
                             </p>
                           </div>
@@ -1341,7 +1341,7 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
                             <div className="flex flex-wrap items-center gap-3 text-xs text-[#44546A]">
                               <span className="inline-flex items-center gap-1">
                                 <MapPin className="w-3.5 h-3.5 text-[#1F4FE0]" strokeWidth={1.75} />
-                                {ticket.ward}
+                                <span data-no-translate="true">{ticket.ward}</span>
                               </span>
                               <span className="inline-flex items-center gap-1 cp-mono tabular-nums">
                                 <Calendar className="w-3.5 h-3.5 text-[#5B6B7C]" strokeWidth={1.75} />
@@ -1349,7 +1349,7 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
                               </span>
                             </div>
                             <p className="text-sm text-[#44546A] leading-relaxed">
-                              {ticket.description}
+                              <span data-no-translate="true">{ticket.description}</span>
                             </p>
                           </div>
 

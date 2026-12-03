@@ -140,7 +140,7 @@ export const WorkerProfile: React.FC<WorkerProfileProps> = ({ complaints }) => {
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-base font-bold text-[#0F1B2A]">{crewName}</h1>
+              <h1 data-no-translate="true" className="text-base font-bold text-[#0F1B2A]">{crewName}</h1>
               <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded border border-[#DDE3EA] bg-[#F5F7FA] text-[#1F4FE0] tabular-nums">
                 {crewBadge}
               </span>
@@ -159,7 +159,7 @@ export const WorkerProfile: React.FC<WorkerProfileProps> = ({ complaints }) => {
                 {shiftActive ? 'On Shift • GPS Active' : 'Off Shift / Break'}
               </span>
             </div>
-            <p className="text-xs text-[#44546A] truncate mt-0.5">
+            <p data-no-translate="true" className="text-xs text-[#44546A] truncate mt-0.5">
               Senior Field Technician • Roads &amp; Public Works (Zone-D)
             </p>
           </div>
@@ -256,7 +256,7 @@ export const WorkerProfile: React.FC<WorkerProfileProps> = ({ complaints }) => {
                 <p className="text-xs text-[#5B6B7C]">Escalation &amp; sign-off authority</p>
               </div>
               <p className="text-xs sm:text-sm font-semibold text-[#0F1B2A]">
-                Harpreet Singh (<span className="font-mono">MC-OFF-08</span>) • Municipal Corporation Ludhiana
+                <span data-no-translate="true">Harpreet Singh (<span className="font-mono">MC-OFF-08</span>) • Municipal Corporation Ludhiana</span>
               </p>
             </div>
           </div>
@@ -421,7 +421,7 @@ export const WorkerProfile: React.FC<WorkerProfileProps> = ({ complaints }) => {
                         SSIM Verified
                       </span>
                     </div>
-                    <p className="text-xs text-[#44546A] truncate mt-0.5">{ticket.ward}</p>
+                      <p data-no-translate="true" className="text-xs text-[#44546A] truncate mt-0.5">{ticket.ward}</p>
                   </div>
                 </div>
               ))}

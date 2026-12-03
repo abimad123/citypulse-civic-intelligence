@@ -15,6 +15,7 @@ import {
   UserCog,
   CheckCircle2,
   UserCheck,
+  Loader2,
 } from 'lucide-react';
 import type { CivicComplaint } from '../../types/civic';
 import { useAuth } from '../../context/AuthContext';
@@ -27,6 +28,7 @@ import { WorkerProfile } from '../../pages/WorkerProfile';
 import { GisHotspotMap } from '../../pages/GisHotspotMap';
 import { CityPulseLogo } from '../common/CityPulseLogo';
 import { AccessibilityToolbar, BhashiniLanguageMenu } from '../common/BhashiniLanguageMenu';
+import { useLanguage } from '../../context/LanguageContext';
 
 export type TabKey = 'authority' | 'map' | 'citizen' | 'worker';
 export type CitizenSubRoute = 'report' | 'submission' | 'profile';
@@ -63,6 +65,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   onUpdateComplaint,
 }) => {
   const { user, logout, canAccessPortal } = useAuth();
+  const { isTranslating } = useLanguage();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [selectedComplaintId, setSelectedComplaintId] = useState<string | null>(null);
   const complaintCount = complaints.length;
@@ -183,7 +186,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               <PanelLeftClose className="w-4 h-4" strokeWidth={1.75} />
             )}
           </button>
-          <button onClick={onNavigateHome} className="flex items-center gap-2.5 text-left group cursor-pointer focus:outline-none">
+          <button data-no-translate="true" onClick={onNavigateHome} className="flex items-center gap-2.5 text-left group cursor-pointer focus:outline-none">
             <CityPulseLogo size={34} className="shrink-0" />
             <div>
               <div className="flex items-center gap-1.5">
@@ -199,7 +202,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         <div className="flex items-center gap-3">
           <div className="hidden sm:flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/70 px-3 py-1 text-xs font-semibold text-emerald-800">
             <span className="h-1.5 w-1.5 rounded-full bg-[#1E9E6A] animate-pulse" />
-            <span>AI Pipeline: Online • 98.4% SLA</span>
+            <span className="inline-flex items-center gap-1.5"><span>AI Pipeline: Online • 98.4% SLA</span>{isTranslating && <Loader2 className="h-3 w-3 animate-spin" aria-label="Translating page" />}</span>
           </div>
           <BhashiniLanguageMenu />
           <AccessibilityToolbar />
@@ -388,12 +391,12 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <div className="p-3 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-[#0F1B2A] truncate">{user.name}</p>
+                      <p data-no-translate="true" className="text-xs font-bold text-[#0F1B2A] truncate">{user.name}</p>
                       <p className="text-[11px] text-[#5B6B7C] capitalize truncate">
-                        {user.role} {user.ward ? `• ${user.ward}` : ''}
+                        {user.role} {user.ward ? <>• <span data-no-translate="true">{user.ward}</span></> : ''}
                       </p>
                     </div>
-                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-[#DDE3EA] bg-white text-[#44546A] font-medium truncate max-w-[92px] shrink-0">
+                    <span data-no-translate="true" className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-[#DDE3EA] bg-white text-[#44546A] font-medium truncate max-w-[92px] shrink-0">
                       {user.badgeId}
                     </span>
                   </div>
@@ -514,10 +517,10 @@ export const AppShell: React.FC<AppShellProps> = ({
                   <>
                     <div className="flex items-center justify-between">
                       <div className="min-w-0 pr-2">
-                        <p className="text-xs font-bold text-[#0F1B2A] truncate">{user.name}</p>
+                        <p data-no-translate="true" className="text-xs font-bold text-[#0F1B2A] truncate">{user.name}</p>
                         <p className="text-[11px] text-[#5B6B7C] capitalize truncate">{user.role} {user.ward ? `• ${user.ward}` : ''}</p>
                       </div>
-                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-[#DDE3EA] bg-white text-[#44546A] font-medium shrink-0">{user.badgeId}</span>
+                      <span data-no-translate="true" className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-[#DDE3EA] bg-white text-[#44546A] font-medium shrink-0">{user.badgeId}</span>
                     </div>
                     <button onClick={() => { logout(); onNavigateHome(); setIsDrawerOpen(false); }} className="w-full flex items-center justify-center py-1.5 rounded-md border border-[#CBD3DD] bg-white text-xs font-semibold text-[#C23B22] hover:bg-red-50 hover:border-red-200 transition-colors">
                       <LogOut className="w-3.5 h-3.5 mr-1" strokeWidth={1.75} /> Sign out

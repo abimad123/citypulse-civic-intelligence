@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
 export interface LanguageOption {
   code: string;
@@ -211,13 +211,37 @@ interface Ctx {
   setSize: (size: Size) => void;
   contrast: boolean;
   setContrast: (on: boolean) => void;
+  isTranslating: boolean;
 }
 
 const LanguageCtx = createContext<Ctx | null>(null);
 const sizeMap: Record<Size, string> = { small: '93.75%', normal: '100%', large: '106.25%' };
 const store = (key: string, val: string) => { try { localStorage.setItem(key, val); } catch { } };
 const read = (key: string, val: string) => { try { return localStorage.getItem(key) || val; } catch { return val; } };
-const rev = (map: Words) => Object.fromEntries(Object.entries(map).map(([en, local]) => [local, en]));
+const origMap = new WeakMap<Text, string>();
+const shownMap = new WeakMap<Text, string>();
+const textTargets = new WeakMap<Text, Target>();
+const textNodes = new Set<Text>();
+type Target = { node: Text | Element; attr?: string };
+const attrOrigMap = new WeakMap<Element, Map<string, string>>();
+const attrShownMap = new WeakMap<Element, Map<string, string>>();
+const attrTargets = new WeakMap<Element, Map<string, Target>>();
+const targets = new Set<Target>();
+const cacheKey = (code: string) => `cp_tr_${code}`;
+const getCache = (code: string): Words => {
+  try { return JSON.parse(localStorage.getItem(cacheKey(code)) || '{}') as Words; } catch { return {}; }
+};
+const putCache = (code: string, cache: Words) => {
+  try {
+    const pairs = Object.entries(cache).slice(-1200);
+    localStorage.setItem(cacheKey(code), JSON.stringify(Object.fromEntries(pairs)));
+  } catch { }
+};
+const protectedText = (val: string) =>
+  !val.trim() || !/[A-Za-z]/.test(val) || val.length > 280 || /^[\d\s.,:%+−–—/()]+$/.test(val) ||
+  /^(?:P[1-4]|[A-Z]{1,4}\d{1,})$/.test(val.trim()) ||
+  /(?:[A-Z]{2,}(?:-[A-Z0-9]+){1,}|[\w.+-]+@[\w.-]+\.[A-Z]{2,}|\+?\d[\d\s()-]{7,}\d)/i.test(val) ||
+  /^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(val) || /-?\d{1,3}\.\d{3,}/.test(val);
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [code, setCode] = useState(() => INDIAN_LANGUAGES.some((x) => x.code === read('citypulse-language', 'en')) ? read('citypulse-language', 'en') : 'en');
@@ -226,7 +250,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return val === 'small' || val === 'large' ? val : 'normal';
   });
   const [contrast, setContrast] = useState(() => read('citypulse-high-contrast', 'false') === 'true');
-  const prev = useRef('en');
+  const [isTranslating, setIsTranslating] = useState(false);
   const lang = INDIAN_LANGUAGES.find((x) => x.code === code) || INDIAN_LANGUAGES[0];
 
   useEffect(() => {
@@ -247,38 +271,227 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   useEffect(() => {
     const body = document.body;
-    const from = words[prev.current] || {};
     const to = words[code] || {};
-    const fromRev = rev(from);
-    const toRev = rev(to);
+    const cache = getCache(code);
+    const pending = new Map<string, Set<Target>>();
+    const touched = new Set<Text>();
+    const added = new Set<Text>();
+    const attrSet = new Set<Element>();
+    let timer = 0;
+    let dead = false;
+    let busy = false;
+    const trim = (val: string) => {
+      const hit = val.match(/^(\s*)([\s\S]*?\S)(\s*)$/);
+      return hit ? { pre: hit[1], body: hit[2], post: hit[3] } : null;
+    };
+    const baseOf = (node: Text) => {
+      const cur = node.nodeValue || '';
+      const shown = shownMap.get(node);
+      if (shown && cur === shown) return origMap.get(node) || cur;
+      if (!origMap.has(node) || shown) origMap.set(node, cur);
+      shownMap.delete(node);
+      textNodes.add(node);
+      return origMap.get(node) || cur;
+    };
+    const put = (node: Text, base: string, val: string) => {
+      const a = trim(base);
+      if (!a || node.nodeValue === val) return;
+      const next = `${a.pre}${val}${a.post}`;
+      shownMap.set(node, next);
+      node.nodeValue = next;
+      touched.add(node);
+    };
+    const attrBase = (el: Element, attr: string) => {
+      const cur = el.getAttribute(attr) || '';
+      const shown = attrShownMap.get(el)?.get(attr);
+      const org = attrOrigMap.get(el) || new Map<string, string>();
+      if (shown && shown === cur) return org.get(attr) || cur;
+      org.set(attr, cur);
+      attrOrigMap.set(el, org);
+      attrShownMap.get(el)?.delete(attr);
+      attrSet.add(el);
+      return cur;
+    };
+    const putAttr = (el: Element, attr: string, base: string, val: string) => {
+      if (!base || base === val || el.getAttribute(attr) === val) return;
+      const shown = attrShownMap.get(el) || new Map<string, string>();
+      shown.set(attr, val);
+      attrShownMap.set(el, shown);
+      el.setAttribute(attr, val);
+    };
+    const attrTarget = (el: Element, attr: string): Target => {
+      const map = attrTargets.get(el) || new Map<string, Target>();
+      if (!map.has(attr)) {
+        const target = { node: el, attr };
+        map.set(attr, target);
+        targets.add(target);
+      }
+      attrTargets.set(el, map);
+      return map.get(attr)!;
+    };
+    const addPending = (key: string, target: Target) => {
+      const set = pending.get(key) || new Set<Target>();
+      set.add(target);
+      pending.set(key, set);
+    };
+    const runAttr = (el: Element) => {
+      if (el.closest('script,style,noscript,code,pre,svg,textarea,[contenteditable="true"],[data-no-translate="true"],[aria-hidden="true"]')) return;
+      ['aria-label', 'title', 'placeholder', 'alt'].forEach((attr) => {
+        const cur = el.getAttribute(attr);
+        if (cur === null) return;
+        const base = attrBase(el, attr);
+        if (protectedText(base)) return;
+        if (code === 'en') {
+          putAttr(el, attr, base, base);
+          return;
+        }
+        const val = to[base] || cache[base];
+        if (val) {
+          putAttr(el, attr, base, val);
+          return;
+        }
+        if (el.getClientRects().length) addPending(base, attrTarget(el, attr));
+      });
+    };
     const run = (node: Node) => {
       if (node.nodeType !== Node.TEXT_NODE || !node.parentElement) return;
-      if (node.parentElement.closest('script,style,noscript,textarea,[contenteditable="true"],[data-no-translate],[aria-hidden="true"]')) return;
-      const raw = node.nodeValue || '';
-      const hit = raw.match(/^(\s*)([\s\S]*?\S)(\s*)$/);
-      if (!hit) return;
-      const base = fromRev[hit[2]] || toRev[hit[2]] || hit[2];
-      const next = to[base] || (code === 'en' || fromRev[hit[2]] ? base : hit[2]);
-      if (next !== hit[2]) node.nodeValue = `${hit[1]}${next}${hit[3]}`;
+      const el = node.parentElement;
+      if (el.closest('script,style,noscript,code,pre,svg,textarea,[contenteditable="true"],[data-no-translate="true"],[aria-hidden="true"]')) return;
+      const text = node as Text;
+      const base = baseOf(text);
+      const a = trim(base);
+      if (!a || protectedText(a.body) || (el.closest('.tabular-nums') && /\d/.test(a.body))) return;
+      if (code === 'en') {
+        put(text, base, a.body);
+        return;
+      }
+      const val = to[a.body] || cache[a.body];
+      if (val) {
+        put(text, base, val);
+        return;
+      }
+      if (el.getClientRects().length) {
+        let target = textTargets.get(text);
+        if (!target) {
+          target = { node: text };
+          textTargets.set(text, target);
+          targets.add(target);
+        }
+        addPending(a.body, target);
+      }
     };
-    const walk = (root: Node) => {
+    const walk = (root: Node, isNew = false) => {
+      if (root.nodeType === Node.ELEMENT_NODE) runAttr(root as Element);
+      const els = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      let el: Node | null;
+      while ((el = els.nextNode())) runAttr(el as Element);
       const tree = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       let node: Node | null;
-      while ((node = tree.nextNode())) run(node);
+      while ((node = tree.nextNode())) {
+        if (isNew) added.add(node as Text);
+        run(node);
+      }
     };
+    const apply = (key: string, val: string, dest = pending.get(key)) => {
+      cache[key] = val;
+      dest?.forEach((target) => {
+        if (!target.node.isConnected) return;
+        if (target.attr) {
+          const el = target.node as Element;
+          const base = attrBase(el, target.attr);
+          if (base === key) putAttr(el, target.attr, base, val);
+          return;
+        }
+        const node = target.node as Text;
+        const base = baseOf(node);
+        if (trim(base)?.body === key) put(node, base, val);
+      });
+    };
+    const translate = async () => {
+      if (busy || dead || code === 'en' || pending.size === 0) return;
+      busy = true;
+      setIsTranslating(true);
+      const jobs = new Map(pending);
+      const vals = [...jobs.keys()];
+      pending.clear();
+      for (let i = 0; i < vals.length && !dead; i += 25) {
+        const part = vals.slice(i, i + 25);
+        const q = part.join('\n|||\n');
+        try {
+          const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${encodeURIComponent(code)}&dt=t&q=${encodeURIComponent(q)}`;
+          const res = await fetch(url, { signal: abort.signal });
+          if (dead) break;
+          if (!res.ok) continue;
+          const data = await res.json() as [Array<[string, string]>];
+          if (dead) break;
+          const raw = data[0]?.map((x) => x[0]).join('') || '';
+          const out = raw.split(/\s*\|\|\|\s*/);
+          if (out.length === part.length) {
+            part.forEach((key, idx) => apply(key, out[idx], jobs.get(key)));
+            continue;
+          }
+          for (const key of part) {
+            if (dead) break;
+            const one = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${encodeURIComponent(code)}&dt=t&q=${encodeURIComponent(key)}`;
+            try {
+              const r = await fetch(one, { signal: abort.signal });
+              if (dead) break;
+              if (!r.ok) continue;
+              const d = await r.json() as [Array<[string, string]>];
+              if (!dead && d[0]?.length) apply(key, d[0].map((x) => x[0]).join(''), jobs.get(key));
+            } catch { }
+          }
+        } catch { }
+      }
+      putCache(code, cache);
+      busy = false;
+      if (!dead && pending.size) void translate();
+      else if (!dead) setIsTranslating(false);
+    };
+    const queue = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void translate(), 120);
+    };
+    const abort = new AbortController();
     walk(body);
-    prev.current = code;
+    if (code !== 'en') queue();
     const obs = new MutationObserver((items) => {
       items.forEach((item) => {
-        if (item.type === 'characterData') run(item.target);
-        item.addedNodes.forEach((node) => walk(node));
+        if (item.type === 'characterData') {
+          if (touched.has(item.target as Text)) touched.delete(item.target as Text);
+          else run(item.target);
+        }
+        if (item.type === 'attributes') runAttr(item.target as Element);
+        item.addedNodes.forEach((node) => walk(node, true));
       });
+      if ((added.size || pending.size) && code !== 'en') queue();
+      added.clear();
     });
-    obs.observe(body, { subtree: true, childList: true, characterData: true });
-    return () => obs.disconnect();
+    if (code !== 'en') obs.observe(body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['aria-label', 'title', 'placeholder', 'alt'] });
+    return () => {
+      dead = true;
+      abort.abort();
+      window.clearTimeout(timer);
+      obs.disconnect();
+      setIsTranslating(false);
+      if (code === 'en') textNodes.forEach((node) => {
+        const base = origMap.get(node);
+        if (node.isConnected && base !== undefined && node.nodeValue !== base) node.nodeValue = base;
+        shownMap.delete(node);
+      });
+      if (code === 'en') targets.forEach((target) => {
+        if (!target.attr || !target.node.isConnected) return;
+        const el = target.node as Element;
+        const base = attrOrigMap.get(el)?.get(target.attr);
+        if (base !== undefined && el.getAttribute(target.attr) !== base) el.setAttribute(target.attr, base);
+        attrShownMap.get(el)?.delete(target.attr);
+      });
+      textNodes.forEach((node) => { if (!node.isConnected) textNodes.delete(node); });
+      targets.forEach((target) => { if (!target.node.isConnected) targets.delete(target); });
+    };
   }, [code]);
 
-  const val = useMemo(() => ({ code, lang, setCode, size, setSize, contrast, setContrast }), [code, lang, size, contrast]);
+  const val = useMemo(() => ({ code, lang, setCode, size, setSize, contrast, setContrast, isTranslating }), [code, lang, size, contrast, isTranslating]);
   return <LanguageCtx.Provider value={val}>{children}<LanguageNotice /></LanguageCtx.Provider>;
 };
 

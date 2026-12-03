@@ -193,7 +193,7 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
         <div className="flex items-start justify-between gap-4 pb-5 border-b border-[#E3E8EE]">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-sm font-bold text-[#1F4FE0] tabular-nums">
+            <span data-no-translate="true" className="font-mono text-sm font-bold text-[#1F4FE0] tabular-nums">
                 {complaint.id}
               </span>
               <span
@@ -206,12 +206,12 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
                 {complaint.slaHoursRemaining}h SLA
               </span>
             </div>
-            <h2 className="text-xl font-bold text-[#0F1B2A] leading-snug">
+            <h2 data-no-translate="true" className="text-xl font-bold text-[#0F1B2A] leading-snug">
               {complaint.title}
             </h2>
             <p className="inline-flex items-center gap-1.5 text-sm text-[#44546A]">
               <MapPin className="w-4 h-4 text-[#5B6B7C]" strokeWidth={1.75} />
-              <span>
+              <span data-no-translate="true">
                 {complaint.ward} • {complaint.department}
               </span>
             </p>
@@ -266,7 +266,7 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
           />
 
           <div className="rounded-xl border border-[#E3E8EE] bg-[#F5F7FA] p-4 space-y-3">
-            <p className="text-sm text-[#0F1B2A] leading-relaxed">
+            <p data-no-translate="true" className="text-sm text-[#0F1B2A] leading-relaxed">
               &ldquo;{complaint.description}&rdquo;
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">

@@ -446,16 +446,16 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
                       className="w-16 h-16 rounded-lg object-cover border border-[#DDE3EA] bg-[#F5F7FA] shrink-0"
                     />
                     <div className="min-w-0">
-                      <h3 className="text-sm font-bold text-[#0F1B2A] leading-snug">
+                      <h3 data-no-translate="true" className="text-sm font-bold text-[#0F1B2A] leading-snug">
                         {selectedTicket.title}
                       </h3>
-                      <p className="text-xs text-[#44546A] mt-1">
+                      <p data-no-translate="true" className="text-xs text-[#44546A] mt-1">
                         {selectedTicket.ward} • {selectedTicket.department}
                       </p>
                     </div>
                   </div>
 
-                  <p className="text-xs text-[#5B6B7C] leading-relaxed line-clamp-2">
+                  <p data-no-translate="true" className="text-xs text-[#5B6B7C] leading-relaxed line-clamp-2">
                     {selectedTicket.description}
                   </p>
 
@@ -503,7 +503,7 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
                           <p className="font-mono text-xs font-bold text-[#0F1B2A] tabular-nums">
                             {c.id}
                           </p>
-                          <p className="text-xs text-[#44546A] truncate">{c.ward}</p>
+                          <p data-no-translate="true" className="text-xs text-[#44546A] truncate">{c.ward}</p>
                         </div>
                         <span
                           className="h-2.5 w-2.5 rounded-full shrink-0"

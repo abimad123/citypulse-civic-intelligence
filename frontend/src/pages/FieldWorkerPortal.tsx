@@ -407,10 +407,10 @@ return (
                         className="w-12 h-12 rounded-lg object-cover border border-[#DDE3EA] bg-[#F5F7FA] shrink-0"
                       />
                       <div className="min-w-0">
-                        <p className="text-base font-semibold text-[#0F1B2A] line-clamp-1 max-w-[260px]">
+                        <p data-no-translate="true" className="text-base font-semibold text-[#0F1B2A] line-clamp-1 max-w-[260px]">
                           {c.title}
                         </p>
-                        <p className="text-sm text-[#44546A] truncate max-w-[260px] mt-0.5">
+                        <p data-no-translate="true" className="text-sm text-[#44546A] truncate max-w-[260px] mt-0.5">
                           {c.ward} • {c.category}
                         </p>
                       </div>
@@ -497,8 +497,8 @@ return (
                   className="w-12 h-12 rounded-lg object-cover border border-[#DDE3EA] bg-[#F5F7FA] shrink-0"
                 />
                 <div className="min-w-0">
-                  <p className="text-base font-semibold text-[#0F1B2A]">{c.title}</p>
-                  <p className="text-sm text-[#44546A] mt-0.5">
+                  <p data-no-translate="true" className="text-base font-semibold text-[#0F1B2A]">{c.title}</p>
+                  <p data-no-translate="true" className="text-sm text-[#44546A] mt-0.5">
                     {c.ward} • {c.category}
                   </p>
                 </div>
