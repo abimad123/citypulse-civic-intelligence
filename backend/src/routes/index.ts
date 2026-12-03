@@ -1,0 +1,27 @@
+import { Router } from 'express';
+import { authRouter } from '../modules/auth/auth.routes.js';
+import { usersRouter } from '../modules/users/user.routes.js';
+import { complaintsRouter } from '../modules/complaints/complaint.routes.js';
+import { workOrdersRouter } from '../modules/work-orders/work-order.routes.js';
+import { authorityRouter } from '../modules/authority/authority.routes.js';
+import { gisRouter } from '../modules/gis/gis.routes.js';
+import { analyticsRouter } from '../modules/analytics/analytics.routes.js';
+import { notificationsRouter } from '../modules/notifications/notification.routes.js';
+import { adminRouter } from '../modules/admin/admin.routes.js';
+import { mediaRouter } from '../modules/media/media.routes.js';
+import { referenceRouter } from '../modules/reference/reference.routes.js';
+import { healthRouter } from '../modules/health/health.routes.js';
+
+export const apiRouter = Router();
+apiRouter.use('/', healthRouter);
+apiRouter.use('/auth', authRouter);
+apiRouter.use('/users', usersRouter);
+apiRouter.use('/complaints', complaintsRouter);
+apiRouter.use('/work-orders', workOrdersRouter);
+apiRouter.use('/authority', authorityRouter);
+apiRouter.use('/geo', gisRouter);
+apiRouter.use('/analytics', analyticsRouter);
+apiRouter.use('/notifications', notificationsRouter);
+apiRouter.use('/admin', adminRouter);
+apiRouter.use('/media', mediaRouter);
+apiRouter.use('/reference', referenceRouter);

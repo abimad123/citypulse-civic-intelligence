@@ -1,0 +1,65 @@
+# Monorepo GitHub Actions workflow template for CityPulse AI backend.
+# Intended destination in the team repository:
+#   citypulse-civic-intelligence/.github/workflows/backend-ci.yml
+# Do not move/modify the team repository until backend integration readiness is approved.
+name: Backend CI
+
+on:
+  push:
+    branches: [main, feat/backend-api]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-ci.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  backend-build-and-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: citypulse
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: citypulse_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U citypulse -d citypulse_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # CI-only ephemeral test values. No production secrets are used in CI.
+      NODE_ENV: test
+      DATABASE_URL: postgresql://citypulse:ci_password@localhost:5432/citypulse_test
+      TEST_DATABASE_URL: postgresql://citypulse:ci_password@localhost:5432/citypulse_test
+      JWT_ACCESS_SECRET: ci-only-access-secret-0123456789abcdef0123
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-0123456789abcdef012
+      MEDIA_URL_SECRET: ci-only-media-secret-0123456789abcdef012345
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run build
+      - name: Apply migrations to isolated CI test database
+        run: npm run db:deploy
+      - name: Unit tests
+        run: npm run test:unit
+      - name: Integration tests (PostgreSQL + PostGIS)
+        run: npm run test:integration

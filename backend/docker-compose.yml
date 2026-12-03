@@ -1,0 +1,45 @@
+# Local development database: PostgreSQL 16 + PostGIS 3.4.
+# Creates `citypulse` (development) and `citypulse_test` (integration tests).
+# Credentials are LOCAL DEVELOPMENT ONLY — never reuse them anywhere else.
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    # postgis/postgis:16-3.4 publishes linux/amd64 only; required on Apple Silicon (Rosetta/QEMU).
+    # For native arm64 in Docker, swap image to imresamu/postgis:16-3.4 and remove platform.
+    platform: linux/amd64
+    container_name: citypulse-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: citypulse
+      POSTGRES_PASSWORD: citypulse_dev_password
+      POSTGRES_DB: citypulse
+    ports:
+      - '5432:5432'
+    volumes:
+      - citypulse_pgdata:/var/lib/postgresql/data
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/10-init-test-db.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U citypulse -d citypulse']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Optional: run the API in a container too (`docker compose --profile api up --build`).
+  api:
+    profiles: ['api']
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://citypulse:citypulse_dev_password@db:5432/citypulse
+      RUN_MIGRATIONS: 'true'
+    ports:
+      - '4000:4000'
+    volumes:
+      - citypulse_uploads:/app/uploads
+
+volumes:
+  citypulse_pgdata:
+  citypulse_uploads:

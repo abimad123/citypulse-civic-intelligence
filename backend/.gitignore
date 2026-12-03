@@ -1,0 +1,26 @@
+# Dependencies & build output
+node_modules/
+dist/
+coverage/
+src/generated/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+!.env.test.example
+*.pem
+*.key
+
+# Local media uploads (never commit evidence files)
+/uploads/
+/uploads-test/
+/storage/
+
+# Logs & OS / editor noise
+logs/
+*.log
+npm-debug.log*
+.DS_Store
+.idea/
+*.tsbuildinfo

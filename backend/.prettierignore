@@ -1,0 +1,7 @@
+dist
+coverage
+node_modules
+src/generated
+uploads
+package-lock.json
+prisma/migrations/**/*.sql

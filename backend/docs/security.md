@@ -1,0 +1,48 @@
+# Security
+
+## Implemented controls
+
+| Threat                            | Control                                                                                                                                                                                                                                                       | Where                                                         |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Weak config / secret leakage      | zod env validation; secrets ≥ 32 chars; values never logged; `.env` git-ignored; no populated `.env` shipped                                                                                                                                                  | `config/env.ts`, `.gitignore`                                 |
+| Credential storage                | bcrypt (bcryptjs, cost 12) ; timing-equalised unknown-email path                                                                                                                                                                                              | `auth/password.ts`                                            |
+| Token theft / replay              | 15 min HS256 JWT with issuer+audience; opaque refresh tokens stored only as HMAC-SHA256; single-use rotation; reuse ⇒ whole family revoked; logout & logout-all                                                                                               | `auth/*`                                                      |
+| Privilege escalation              | Registration always CITIZEN; strict schemas reject `role`; staff provisioned by ADMIN; role re-checked against DB on every request; client-supplied `officerName`/`officerBadgeId` on HITL/dispatch routes are ignored and actor identity comes from JWT + DB | `auth`, `admin`, `middlewares/auth.ts`, `workflow.service.ts` |
+| Stale access after suspension     | Account status checked on every request and refresh; suspension revokes refresh sessions                                                                                                                                                                      | `middlewares/auth.ts`, `admin.service.ts`                     |
+| Broken object-level authorization | Pure policy + Prisma scoping: reporter / assigned worker / jurisdiction; invisible records return 404                                                                                                                                                         | `modules/access`                                              |
+| Mass assignment                   | `.strict()` schemas; citizens cannot set category, priority, department, stage                                                                                                                                                                                | `*.schemas.ts`                                                |
+| Invalid workflow                  | Server state machine; role (403) and stage (409) checks; optimistic `WHERE stage=` guard in transactions                                                                                                                                                      | `domain/lifecycle.ts`, `workflow`                             |
+| Self-approval                     | Workers cannot approve resolutions or triage; approver ≠ worker                                                                                                                                                                                               | lifecycle + `reviewVerification`                              |
+| SQL injection                     | Prisma queries; raw PostGIS via `Prisma.sql` bound parameters; one `executeRawUnsafe` only in tests with constant table names                                                                                                                                 | `geo.repository.ts`                                           |
+| Malicious uploads                 | Magic-number detection (declared MIME ignored); images decoded and re-encoded by sharp (drops EXIF/GPS, rejects polyglots/corrupt files; pixel limit); size/count limits; memory parsing then storage                                                         | `modules/media`                                               |
+| Path traversal                    | Server-generated keys, regex-validated, resolved inside root                                                                                                                                                                                                  | `local.storage.ts`                                            |
+| Evidence exposure                 | No static file serving; HMAC-signed 15-min URLs issued only to authorised viewers, or Bearer + access check                                                                                                                                                   | `media.routes.ts`                                             |
+| Resource exhaustion               | JSON body limit (100 kb), multipart limits, global (300/min) and auth (20/15 min) rate limits, pagination caps, request/header timeouts                                                                                                                       | `app.ts`, `rateLimits.ts`                                     |
+| Duplicate submissions             | `Idempotency-Key` with request hashing                                                                                                                                                                                                                        | `middlewares/idempotency.ts`                                  |
+| Information leakage               | Uniform error envelope; no stack traces in production; request ids; pino redaction of auth headers, passwords, tokens                                                                                                                                         | `errorHandler.ts`, `logger.ts`                                |
+| Audit tampering                   | Append-only trigger on `ComplaintEvent` (blocks UPDATE/DELETE; a DB superuser can still bypass — not cryptographic)                                                                                                                                           | migration 2                                                   |
+| Browser attacks                   | helmet headers; explicit CORS allow-list (no wildcard in production); no cookies ⇒ no CSRF surface                                                                                                                                                            | `app.ts`                                                      |
+| CSV injection                     | Leading `= + - @` neutralised in exports                                                                                                                                                                                                                      | `analytics.service.ts`                                        |
+| PII minimisation                  | Contact phone only to staff, reporter, and consenting assigned worker; evaluation export has no names, text, media or coordinates; AI service receives no identity data                                                                                       | mappers, analytics, AI adapter                                |
+
+## Known limitations
+
+- Rate-limit stores are in-memory (single instance). Use a shared store if scaled out.
+- Refresh tokens travel in JSON bodies; an XSS in the frontend could read them from storage. HttpOnly cookie transport (with SameSite=None; Secure and CSRF tokens across origins) is a future option.
+- No virus scanning of uploads (images are re-encoded; audio is only signature-checked).
+- No MFA, password reset or email verification yet.
+- Local storage is not encrypted at rest.
+- Dependency audit (`npm audit --omit=dev`, 1 Dec 2026): sharp pinned to **0.35.5** and zod upgraded to **4.6.7** to clear high-severity advisories (libvips/libheif/librsvg CVEs; zod memory exhaustion). One advisory remains: **`effect` ReDoS (via `@prisma/config`)**. It affects Prisma's configuration/CLI loading, not request handling, and npm's suggested fix is a downgrade to Prisma 6, so it is accepted until Prisma ships an updated `@prisma/config`. Re-run `npm audit` before every release.
+- Dependency freshness: versions published less than ~14 days before pinning were avoided (sharp 0.35.6 was skipped for this reason).
+
+## Secret generation
+
+```bash
+npm run secrets:generate   # prints JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, MEDIA_URL_SECRET
+```
+
+Use different secrets per environment. Rotating `JWT_REFRESH_SECRET` invalidates all refresh sessions; rotating `MEDIA_URL_SECRET` invalidates outstanding media links.
+
+## Data protection note
+
+The project handles location data and phone numbers, which are personal data under India's Digital Personal Data Protection Act, 2023. Before any pilot: obtain consent text and a privacy notice, define retention, and obtain the required institutional ethics, data-access, and supervisor approvals. This document is engineering guidance, not legal advice.

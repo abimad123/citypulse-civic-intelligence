@@ -1,0 +1,655 @@
+// CityPulse AI — Prisma schema (Prisma ORM 7.x, PostgreSQL + PostGIS)
+//
+// Conventions
+// - UUID primary keys everywhere (`@db.Uuid`).
+// - Original recommendations (AI triage, priority assessment, routing) are kept in
+//   their own tables / columns and are never overwritten by human decisions.
+// - Spatial queries use a PostGIS expression index created in the SQL migration
+//   (geography(Point,4326) built from longitude/latitude). Prisma does not model
+//   that index; see docs/database-design.md.
+// - ComplaintEvent rows are append-only (enforced by a DB trigger in the migration).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum UserRole {
+  CITIZEN
+  AUTHORITY
+  WORKER
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
+
+enum PreferredLanguage {
+  ENGLISH
+  HINDI
+  PUNJABI
+  MALAYALAM
+  TAMIL
+  MARATHI
+  HINGLISH
+}
+
+enum ComplaintCategory {
+  POTHOLE
+  GARBAGE_ACCUMULATION
+  DAMAGED_STREETLIGHT
+  WATER_LEAKAGE
+  DRAINAGE_PROBLEM
+  UNKNOWN
+}
+
+enum PriorityLevel {
+  P1_CRITICAL
+  P2_HIGH
+  P3_MEDIUM
+  P4_LOW
+}
+
+enum ComplaintStage {
+  SUBMITTED
+  AI_ANALYZED
+  AUTHORITY_VERIFIED
+  ASSIGNED_TO_FIELD
+  IN_PROGRESS
+  VERIFICATION_UPLOADED
+  RESOLVED
+  CLOSED
+  REJECTED
+  REOPENED
+}
+
+enum IssueDuration {
+  TODAY
+  TWO_TO_FIVE_DAYS
+  OVER_A_WEEK
+}
+
+enum TriageStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  SKIPPED_DISABLED
+  FIXTURE
+}
+
+enum TriageReviewState {
+  PENDING_REVIEW
+  CONFIRMED
+  OVERRIDDEN
+}
+
+enum MediaKind {
+  REPORT_PHOTO
+  REPORT_AUDIO
+  BEFORE_PHOTO
+  PROGRESS_PHOTO
+  AFTER_PHOTO
+}
+
+enum DuplicateStatus {
+  PENDING
+  CONFIRMED_DUPLICATE
+  NOT_DUPLICATE
+}
+
+enum WorkOrderStatus {
+  ASSIGNED
+  ACCEPTED
+  IN_PROGRESS
+  SUBMITTED_FOR_VERIFICATION
+  APPROVED
+  REWORK_REQUIRED
+  CANCELLED
+}
+
+enum ActorRole {
+  CITIZEN
+  AUTHORITY
+  WORKER
+  ADMIN
+  SYSTEM
+}
+
+enum ComplaintEventType {
+  COMPLAINT_SUBMITTED
+  MEDIA_ATTACHED
+  AI_TRIAGE_RECORDED
+  PRIORITY_ASSESSED
+  ROUTING_RECOMMENDED
+  DUPLICATE_CANDIDATES_FOUND
+  DUPLICATE_REVIEWED
+  TRIAGE_CONFIRMED
+  TRIAGE_OVERRIDDEN
+  DEPARTMENT_CHANGED
+  WORKER_ASSIGNED
+  WORK_ACCEPTED
+  WORK_STARTED
+  WORK_PROGRESS
+  VERIFICATION_SUBMITTED
+  VERIFICATION_APPROVED
+  VERIFICATION_REJECTED
+  CITIZEN_CONFIRMED
+  CITIZEN_DISPUTED
+  COMPLAINT_REJECTED
+  COMPLAINT_REOPENED
+  COMPLAINT_CLOSED
+}
+
+enum ReviewerType {
+  AUTHORITY
+  CITIZEN
+}
+
+enum ReviewDecision {
+  APPROVED
+  REJECTED
+  CONFIRMED
+  DISPUTED
+}
+
+enum NotificationType {
+  COMPLAINT_SUBMITTED
+  COMPLAINT_VERIFIED
+  COMPLAINT_REJECTED
+  WORKER_ASSIGNED
+  WORK_ORDER_ASSIGNED
+  VERIFICATION_SUBMITTED
+  COMPLAINT_RESOLVED
+  RESOLUTION_DISPUTED
+  COMPLAINT_REOPENED
+  COMPLAINT_CLOSED
+}
+
+// ───────────────────────── Identity & access ─────────────────────────
+
+model User {
+  id           String        @id @default(uuid()) @db.Uuid
+  name         String
+  email        String        @unique
+  passwordHash String
+  role         UserRole      @default(CITIZEN)
+  status       AccountStatus @default(ACTIVE)
+  badgeId      String        @unique
+  phone        String?
+  isDemoData   Boolean       @default(false)
+  lastLoginAt  DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  preferences       UserPreference?
+  refreshSessions   RefreshSession[]
+  staffAssignments  StaffAssignment[]
+  complaints        Complaint[]          @relation("ComplaintReporter")
+  triageReviews     Complaint[]          @relation("ComplaintTriageReviewer")
+  workOrders        WorkOrder[]          @relation("WorkOrderWorker")
+  assignedOrders    WorkOrder[]          @relation("WorkOrderAssigner")
+  events            ComplaintEvent[]
+  resolutionReviews ResolutionReview[]
+  notifications     Notification[]
+  uploadedMedia     ComplaintMedia[]
+  duplicateReviews  DuplicateCandidate[]
+  idempotencyKeys   IdempotencyKey[]
+}
+
+model RefreshSession {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  familyId     String    @db.Uuid
+  tokenHash    String    @unique
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  revokeReason String?
+  replacedById String?   @db.Uuid
+  userAgent    String?
+  ipAddress    String?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model UserPreference {
+  userId                String             @id @db.Uuid
+  allowCallVerification Boolean            @default(true)
+  preferredLanguage     PreferredLanguage  @default(ENGLISH)
+  state                 String?
+  district              String?
+  city                  String?
+  ward                  String?
+  pincode               String?
+  landmark              String?
+  autoStripMetadata     Boolean            @default(true)
+  smsWhatsappAlerts     Boolean            @default(false)
+  inAppNotifications    Boolean            @default(true)
+  anonymousLeaderboard  Boolean            @default(false)
+  updatedAt             DateTime           @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────── Municipal structure ─────────────────────────
+
+model Municipality {
+  id                  String   @id @default(uuid()) @db.Uuid
+  code                String   @unique
+  name                String
+  state               String
+  district            String?
+  centerLatitude      Float
+  centerLongitude     Float
+  serviceRadiusMetres Int
+  isActive            Boolean  @default(true)
+  isDemoData          Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  wards            Ward[]
+  departments      Department[]
+  staffAssignments StaffAssignment[]
+  complaints       Complaint[]
+  routingRules     RoutingRule[]
+  priorityPolicies PriorityPolicy[]
+  slaPolicies      SlaPolicy[]
+}
+
+model Ward {
+  id              String   @id @default(uuid()) @db.Uuid
+  municipalityId  String   @db.Uuid
+  code            String
+  name            String
+  pincode         String?
+  centerLatitude  Float?
+  centerLongitude Float?
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  municipality     Municipality      @relation(fields: [municipalityId], references: [id])
+  staffAssignments StaffAssignment[]
+  complaints       Complaint[]
+  routingRules     RoutingRule[]
+
+  @@unique([municipalityId, code])
+  @@unique([municipalityId, name])
+}
+
+model Department {
+  id             String   @id @default(uuid()) @db.Uuid
+  municipalityId String   @db.Uuid
+  code           String
+  name           String
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  municipality          Municipality      @relation(fields: [municipalityId], references: [id])
+  staffAssignments      StaffAssignment[]
+  complaints            Complaint[]       @relation("ComplaintDepartment")
+  recommendedComplaints Complaint[]       @relation("ComplaintRecommendedDepartment")
+  routingRules          RoutingRule[]
+
+  @@unique([municipalityId, code])
+}
+
+/// Jurisdiction grant for AUTHORITY / WORKER users. Null departmentId or wardId
+/// means "all departments" / "all wards" within the municipality.
+model StaffAssignment {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  municipalityId String   @db.Uuid
+  departmentId   String?  @db.Uuid
+  wardId         String?  @db.Uuid
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  municipality Municipality @relation(fields: [municipalityId], references: [id])
+  department   Department?  @relation(fields: [departmentId], references: [id])
+  ward         Ward?        @relation(fields: [wardId], references: [id])
+
+  @@index([userId])
+}
+
+model RoutingRule {
+  id             String            @id @default(uuid()) @db.Uuid
+  municipalityId String            @db.Uuid
+  category       ComplaintCategory
+  wardId         String?           @db.Uuid
+  departmentId   String            @db.Uuid
+  isActive       Boolean           @default(true)
+  notes          String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  municipality Municipality @relation(fields: [municipalityId], references: [id])
+  ward         Ward?        @relation(fields: [wardId], references: [id])
+  department   Department   @relation(fields: [departmentId], references: [id])
+
+  @@index([municipalityId, category])
+}
+
+// ───────────────────────── Policies ─────────────────────────
+
+/// Versioned priority-scoring policy. `config` is validated by
+/// src/modules/priority/priority.policy.ts. Weights are UNVALIDATED dev defaults.
+model PriorityPolicy {
+  id             String        @id @default(uuid()) @db.Uuid
+  municipalityId String?       @db.Uuid
+  version        String
+  description    String?
+  config         Json
+  isActive       Boolean       @default(false)
+  createdById    String?       @db.Uuid
+  createdAt      DateTime      @default(now())
+
+  municipality Municipality?        @relation(fields: [municipalityId], references: [id])
+  assessments  PriorityAssessment[]
+
+  @@unique([version])
+}
+
+/// Versioned SLA policy: hours allowed per priority level (demonstration values).
+model SlaPolicy {
+  id             String   @id @default(uuid()) @db.Uuid
+  municipalityId String?  @db.Uuid
+  version        String
+  description    String?
+  hoursByPriority Json
+  isActive       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  municipality Municipality? @relation(fields: [municipalityId], references: [id])
+  complaints   Complaint[]
+
+  @@unique([version])
+}
+
+// ───────────────────────── Complaints ─────────────────────────
+
+model TicketCounter {
+  year  Int @id
+  value Int @default(0)
+}
+
+model Complaint {
+  id           String @id @default(uuid()) @db.Uuid
+  ticketNumber String @unique
+  reporterId   String @db.Uuid
+
+  title       String
+  description String
+
+  /// Category selected/suggested by the citizen (optional hint; never authoritative)
+  reportedCategory ComplaintCategory?
+  /// Current working category (recommendation until triage is reviewed, then human-approved)
+  category         ComplaintCategory   @default(UNKNOWN)
+  /// Current working priority (recommendation until reviewed, then human-approved)
+  priority         PriorityLevel
+  stage            ComplaintStage      @default(SUBMITTED)
+
+  departmentId            String?           @db.Uuid
+  recommendedDepartmentId String?           @db.Uuid
+  routingRationale        Json?
+  triageReviewState       TriageReviewState @default(PENDING_REVIEW)
+  triageReviewedById      String?           @db.Uuid
+  triageReviewedAt        DateTime?
+  needsReview             Boolean           @default(true)
+  reviewReasons           String[]          @default([])
+
+  municipalityId String? @db.Uuid
+  wardId         String? @db.Uuid
+  wardName       String?
+  state          String?
+  district       String?
+  city           String?
+  pincode        String?
+  landmark       String?
+  latitude       Float
+  longitude      Float
+
+  issueDuration        IssueDuration?
+  nearSchoolOrHospital Boolean        @default(false)
+  trafficBlocked       Boolean        @default(false)
+  openHazard           Boolean        @default(false)
+
+  contactPhone          String?
+  allowCallVerification Boolean @default(false)
+
+  slaPolicyId String?   @db.Uuid
+  slaDueAt    DateTime?
+  submittedAt DateTime  @default(now())
+  resolvedAt  DateTime?
+  closedAt    DateTime?
+  isDemoData  Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  reporter              User                 @relation("ComplaintReporter", fields: [reporterId], references: [id])
+  triageReviewedBy      User?                @relation("ComplaintTriageReviewer", fields: [triageReviewedById], references: [id])
+  department            Department?          @relation("ComplaintDepartment", fields: [departmentId], references: [id])
+  recommendedDepartment Department?          @relation("ComplaintRecommendedDepartment", fields: [recommendedDepartmentId], references: [id])
+  municipality          Municipality?        @relation(fields: [municipalityId], references: [id])
+  ward                  Ward?                @relation(fields: [wardId], references: [id])
+  slaPolicy             SlaPolicy?           @relation(fields: [slaPolicyId], references: [id])
+  media                 ComplaintMedia[]
+  triageResults         AiTriageResult[]
+  priorityAssessments   PriorityAssessment[]
+  duplicateCandidates   DuplicateCandidate[] @relation("DuplicateSource")
+  duplicateOf           DuplicateCandidate[] @relation("DuplicateTarget")
+  workOrders            WorkOrder[]
+  events                ComplaintEvent[]
+  resolutionReviews     ResolutionReview[]
+  notifications         Notification[]
+
+  @@index([reporterId])
+  @@index([stage])
+  @@index([category])
+  @@index([priority])
+  @@index([departmentId])
+  @@index([wardId])
+  @@index([municipalityId])
+  @@index([submittedAt])
+}
+
+model ComplaintMedia {
+  id           String    @id @default(uuid()) @db.Uuid
+  complaintId  String    @db.Uuid
+  uploadedById String    @db.Uuid
+  kind         MediaKind
+  storageProvider String
+  storageKey   String    @unique
+  mimeType     String
+  sizeBytes    Int
+  checksumSha256 String
+  originalName String?
+  metadataStripped Boolean @default(false)
+  workOrderId  String?   @db.Uuid
+  createdAt    DateTime  @default(now())
+
+  complaint  Complaint  @relation(fields: [complaintId], references: [id])
+  uploadedBy User       @relation(fields: [uploadedById], references: [id])
+  workOrder  WorkOrder? @relation(fields: [workOrderId], references: [id])
+
+  @@index([complaintId])
+}
+
+/// One row per inference attempt. Never overwritten by human review.
+model AiTriageResult {
+  id                String             @id @default(uuid()) @db.Uuid
+  complaintId       String             @db.Uuid
+  provider          String
+  status            TriageStatus
+  isFixture         Boolean            @default(false)
+  modelName         String?
+  modelVersion      String?
+  predictedCategory ComplaintCategory?
+  confidence        Float?
+  textCategory      ComplaintCategory?
+  textConfidence    Float?
+  imageCategory     ComplaintCategory?
+  imageConfidence   Float?
+  fusionScore       Float?
+  reviewRecommended Boolean            @default(true)
+  reviewReasons     String[]           @default([])
+  errorMessage      String?
+  rawResponse       Json?
+  durationMs        Int?
+  processedAt       DateTime?
+  createdAt         DateTime           @default(now())
+
+  complaint Complaint @relation(fields: [complaintId], references: [id])
+
+  @@index([complaintId])
+}
+
+/// Every priority recommendation ever produced, with policy version + input snapshot.
+model PriorityAssessment {
+  id                  String        @id @default(uuid()) @db.Uuid
+  complaintId         String        @db.Uuid
+  policyId            String?       @db.Uuid
+  policyVersion       String
+  recommendedPriority PriorityLevel
+  score               Float
+  factors             Json
+  rationale           String
+  inputSnapshot       Json
+  reviewRequired      Boolean
+  reviewReasons       String[]      @default([])
+  createdAt           DateTime      @default(now())
+
+  complaint Complaint       @relation(fields: [complaintId], references: [id])
+  policy    PriorityPolicy? @relation(fields: [policyId], references: [id])
+
+  @@index([complaintId])
+}
+
+model DuplicateCandidate {
+  id                   String          @id @default(uuid()) @db.Uuid
+  complaintId          String          @db.Uuid
+  candidateComplaintId String          @db.Uuid
+  distanceMetres       Float
+  status               DuplicateStatus @default(PENDING)
+  reviewedById         String?         @db.Uuid
+  reviewedAt           DateTime?
+  reviewReason         String?
+  createdAt            DateTime        @default(now())
+
+  complaint          Complaint @relation("DuplicateSource", fields: [complaintId], references: [id])
+  candidateComplaint Complaint @relation("DuplicateTarget", fields: [candidateComplaintId], references: [id])
+  reviewedBy         User?     @relation(fields: [reviewedById], references: [id])
+
+  @@unique([complaintId, candidateComplaintId])
+}
+
+model WorkOrder {
+  id           String          @id @default(uuid()) @db.Uuid
+  complaintId  String          @db.Uuid
+  workerId     String          @db.Uuid
+  assignedById String          @db.Uuid
+  status       WorkOrderStatus @default(ASSIGNED)
+  instructions String?
+  dueAt        DateTime?
+  acceptedAt   DateTime?
+  startedAt    DateTime?
+  submittedAt  DateTime?
+  completedAt  DateTime?
+  completionNotes String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  complaint  Complaint        @relation(fields: [complaintId], references: [id])
+  worker     User             @relation("WorkOrderWorker", fields: [workerId], references: [id])
+  assignedBy User             @relation("WorkOrderAssigner", fields: [assignedById], references: [id])
+  media      ComplaintMedia[]
+  reviews    ResolutionReview[]
+
+  @@index([workerId, status])
+  @@index([complaintId])
+}
+
+/// Append-only audit trail (UPDATE/DELETE blocked by trigger `complaint_event_append_only`).
+model ComplaintEvent {
+  id          String             @id @default(uuid()) @db.Uuid
+  complaintId String             @db.Uuid
+  actorId     String?            @db.Uuid
+  actorRole   ActorRole
+  eventType   ComplaintEventType
+  fromStage   ComplaintStage?
+  toStage     ComplaintStage?
+  reason      String?
+  changes     Json?
+  createdAt   DateTime           @default(now())
+
+  complaint Complaint @relation(fields: [complaintId], references: [id])
+  actor     User?     @relation(fields: [actorId], references: [id])
+
+  @@index([complaintId, createdAt])
+  @@index([eventType])
+}
+
+model ResolutionReview {
+  id           String         @id @default(uuid()) @db.Uuid
+  complaintId  String         @db.Uuid
+  workOrderId  String?        @db.Uuid
+  reviewerId   String         @db.Uuid
+  reviewerType ReviewerType
+  decision     ReviewDecision
+  comment      String?
+  createdAt    DateTime       @default(now())
+
+  complaint Complaint  @relation(fields: [complaintId], references: [id])
+  workOrder WorkOrder? @relation(fields: [workOrderId], references: [id])
+  reviewer  User       @relation(fields: [reviewerId], references: [id])
+
+  @@index([complaintId])
+}
+
+model Notification {
+  id          String           @id @default(uuid()) @db.Uuid
+  userId      String           @db.Uuid
+  complaintId String?          @db.Uuid
+  type        NotificationType
+  title       String
+  body        String
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  complaint Complaint? @relation(fields: [complaintId], references: [id])
+
+  @@index([userId, readAt])
+}
+
+model IdempotencyKey {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  key            String
+  method         String
+  path           String
+  requestHash    String
+  responseStatus Int?
+  responseBody   Json?
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+}
