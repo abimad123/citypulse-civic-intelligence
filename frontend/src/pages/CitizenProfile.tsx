@@ -51,6 +51,8 @@ const STAGE_BADGES: Record<TicketStage, { label: string; cls: string }> = {
   'Verification Uploaded': { label: 'Ready for Your Check', cls: 'bg-emerald-50 text-[#1E9E6A] border-emerald-200' },
   Resolved: { label: 'Issue Fixed', cls: 'bg-emerald-50 text-[#1E9E6A] border-emerald-200' },
   Closed: { label: 'Issue Fixed', cls: 'bg-emerald-50 text-[#1E9E6A] border-emerald-200' },
+  Rejected: { label: 'Report Rejected', cls: 'bg-red-50 text-[#C23B22] border-red-200' },
+  Reopened: { label: 'Reopened', cls: 'bg-blue-50 text-[#1F4FE0] border-blue-200' },
 };
 
 export const CitizenProfile: React.FC<CitizenProfileProps> = ({

@@ -121,6 +121,8 @@ const STAGE_STYLES: Record<TicketStage, string> = {
   'Verification Uploaded': 'bg-teal-50 text-teal-800 border-teal-200',
   Resolved: 'bg-emerald-50 text-[#1E9E6A] border-emerald-200',
   Closed: 'bg-slate-100 text-[#5B6B7C] border-[#DDE3EA]',
+  Rejected: 'bg-red-50 text-[#C23B22] border-red-200',
+  Reopened: 'bg-blue-50 text-[#1F4FE0] border-blue-200',
 };
 
 export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({

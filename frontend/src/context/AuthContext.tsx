@@ -1,11 +1,12 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { AuthUser, UserRole, CitizenPreferences } from '../types/auth';
+import { apiLogin, apiRegister, apiMe, apiLogout, saveTokens, USE_MOCK_API } from '../services/api';
 
-export const DEMO_ACCOUNTS: Record<UserRole, AuthUser> = {
+export const DEMO_ACCOUNTS: Partial<Record<UserRole, AuthUser>> = {
   citizen: {
     id: 'usr-cit-1042',
     name: 'Arjun Sharma',
-    email: 'arjun.sharma@gmail.com',
+    email: 'arjun.sharma@example.com',
     role: 'citizen',
     badgeId: 'CIT-1042',
     ward: 'Model Town',
@@ -28,7 +29,7 @@ export const DEMO_ACCOUNTS: Record<UserRole, AuthUser> = {
   authority: {
     id: 'usr-auth-08',
     name: 'Harpreet Singh',
-    email: 'commissioner.roads@mc-citypulse.gov.in',
+    email: 'commissioner@citypulse-demo.example.com',
     role: 'authority',
     badgeId: 'MC-OFF-08',
     department: 'Roads & Public Works',
@@ -38,7 +39,7 @@ export const DEMO_ACCOUNTS: Record<UserRole, AuthUser> = {
   worker: {
     id: 'usr-wrk-04',
     name: 'Rajesh Kumar',
-    email: 'rajesh.crew4@mc-citypulse.gov.in',
+    email: 'rajesh.crew4@citypulse-demo.example.com',
     role: 'worker',
     badgeId: 'CREW-RD-04',
     department: 'Roads & Public Works • Crew #4',
@@ -49,9 +50,9 @@ export const DEMO_ACCOUNTS: Record<UserRole, AuthUser> = {
 
 interface AuthContextType {
   user: AuthUser | null;
-  login: (email: string, role?: UserRole) => boolean;
+  login: (email: string, password: string, role?: UserRole) => Promise<boolean>;
   loginAsDemo: (role: UserRole) => void;
-  registerCitizen: (name: string, email: string, ward?: string) => void;
+  registerCitizen: (name: string, email: string, password: string, ward?: string) => Promise<void>;
   updateUserPreferences: (prefs: Partial<CitizenPreferences>, extraInfo?: Partial<AuthUser>) => void;
   logout: () => void;
   canAccessPortal: (portalId: string) => boolean;
@@ -72,6 +73,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   useEffect(() => {
+    if (USE_MOCK_API || !localStorage.getItem('citypulse_access_token')) return;
+    apiMe().then((u) => setUser(u as AuthUser)).catch(() => {
+      saveTokens(null);
+      localStorage.removeItem(STORAGE_KEY);
+      setUser(null);
+    });
+  }, []);
+
+  useEffect(() => {
     try {
       if (user) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
@@ -84,18 +94,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [user]);
 
   const loginAsDemo = (role: UserRole) => {
+    if (!USE_MOCK_API) throw new Error('Quick demo sign-in is available only in mock mode. Use the seeded account email and password in live mode.');
     const demo = DEMO_ACCOUNTS[role];
+    if (!demo) throw new Error('No local demo account is configured for this role.');
     setUser(demo);
   };
 
-  const login = (email: string, roleFallback: UserRole = 'citizen') => {
+  const login = async (email: string, password: string, roleFallback: UserRole = 'citizen') => {
+    if (!USE_MOCK_API) {
+      const next = await apiLogin(email, password);
+      setUser(next as AuthUser);
+      return true;
+    }
     // Check if matches any demo account
     const matchedRole = (Object.keys(DEMO_ACCOUNTS) as UserRole[]).find(
-      (r) => DEMO_ACCOUNTS[r].email.toLowerCase() === email.trim().toLowerCase()
+      (r) => DEMO_ACCOUNTS[r]?.email.toLowerCase() === email.trim().toLowerCase()
     );
 
     if (matchedRole) {
-      setUser(DEMO_ACCOUNTS[matchedRole]);
+      setUser(DEMO_ACCOUNTS[matchedRole] ?? null);
       return true;
     }
 
@@ -135,7 +152,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return true;
   };
 
-  const registerCitizen = (name: string, email: string, ward?: string) => {
+  const registerCitizen = async (name: string, email: string, password: string, ward?: string) => {
+    if (!USE_MOCK_API) {
+      const next = await apiRegister(name, email, password, ward);
+      setUser(next as AuthUser);
+      return;
+    }
     const newUser: AuthUser = {
       id: `usr-cit-${Date.now()}`,
       name: name.trim(),
@@ -176,15 +198,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    if (!USE_MOCK_API && localStorage.getItem('citypulse_refresh_token')) void apiLogout().catch(() => undefined);
+    else saveTokens(null);
     setUser(null);
   };
 
   const canAccessPortal = (portalId: string): boolean => {
     if (!user) return false;
-    if (portalId === 'citizen') return user.role === 'citizen' || user.role === 'authority';
-    if (portalId === 'authority') return user.role === 'authority';
-    if (portalId === 'map') return user.role === 'authority';
-    if (portalId === 'worker') return user.role === 'worker' || user.role === 'authority';
+    if (portalId === 'citizen') return user.role === 'citizen' || user.role === 'authority' || user.role === 'admin';
+    if (portalId === 'authority') return user.role === 'authority' || user.role === 'admin';
+    if (portalId === 'map') return user.role === 'authority' || user.role === 'admin';
+    if (portalId === 'worker') return user.role === 'worker' || user.role === 'authority' || user.role === 'admin';
     return true;
   };
 

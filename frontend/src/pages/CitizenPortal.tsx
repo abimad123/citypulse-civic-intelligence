@@ -164,6 +164,18 @@ const STAGE_META: Record<
     milestone: 3,
     tone: 'bg-emerald-50 text-[#1E9E6A] border-emerald-200',
   },
+  Rejected: {
+    label: 'Report Rejected',
+    summary: 'The municipal team could not accept this report.',
+    milestone: 0,
+    tone: 'bg-red-50 text-[#C23B22] border-red-200',
+  },
+  Reopened: {
+    label: 'Reopened',
+    summary: 'The report is back in the municipal review queue.',
+    milestone: 0,
+    tone: 'bg-blue-50 text-[#1F4FE0] border-blue-200',
+  },
 };
 
 const MILESTONES = [

@@ -20,7 +20,7 @@ export class LocalStorageProvider implements StorageProvider {
     if (!KEY_PATTERN.test(key)) throw new Error('Invalid storage key');
     const full = path.resolve(this.root, key);
     if (!full.startsWith(this.root + path.sep)) throw new Error('Storage key escapes root');
-    return full;
+    return full.replace(/\\/g, '/');
   }
 
   async put(key: string, data: Buffer): Promise<void> {

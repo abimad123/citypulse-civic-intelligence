@@ -28,6 +28,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 }) => {
   const { login, loginAsDemo, registerCitizen } = useAuth();
   const [tab, setTab] = useState<'signin' | 'signup'>('signin');
+  const [isBusy, setIsBusy] = useState(false);
 
   // Sign In Form State & Errors
   const [signInEmail, setSignInEmail] = useState('');
@@ -45,16 +46,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   if (!isOpen) return null;
 
   const handleDemoLogin = (role: UserRole) => {
-    loginAsDemo(role);
-    onClose();
-    if (onSuccess) onSuccess();
+    try {
+      loginAsDemo(role);
+      onClose();
+      if (onSuccess) onSuccess();
+    } catch (err) {
+      setSignInErrors({ email: err instanceof Error ? err.message : 'Demo sign-in is unavailable.' });
+    }
   };
 
   const validateEmail = (val: string) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
   };
 
-  const handleSignInSubmit = (e: React.FormEvent) => {
+  const handleSignInSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const errors: { email?: string; password?: string } = {};
 
@@ -74,12 +79,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
 
     setSignInErrors({});
-    login(signInEmail.trim());
-    onClose();
-    if (onSuccess) onSuccess();
+    setIsBusy(true);
+    try {
+      await login(signInEmail.trim(), signInPassword);
+      onClose();
+      if (onSuccess) onSuccess();
+    } catch (err) {
+      setSignInErrors({ email: err instanceof Error ? err.message : 'Sign-in failed. Please try again.' });
+    } finally {
+      setIsBusy(false);
+    }
   };
 
-  const handleSignUpSubmit = (e: React.FormEvent) => {
+  const handleSignUpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const errors: { name?: string; email?: string; password?: string } = {};
 
@@ -95,8 +107,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     if (!signUpPassword) {
       errors.password = 'Please create a password.';
-    } else if (signUpPassword.length < 6) {
-      errors.password = 'Password must be at least 6 characters.';
+    } else if (signUpPassword.length < 8 || !/[A-Za-z]/.test(signUpPassword) || !/[0-9]/.test(signUpPassword)) {
+      errors.password = 'Use at least 8 characters with a letter and a number.';
     }
 
     if (Object.keys(errors).length > 0) {
@@ -105,9 +117,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
 
     setSignUpErrors({});
-    registerCitizen(signUpName.trim(), signUpEmail.trim());
-    onClose();
-    if (onSuccess) onSuccess();
+    setIsBusy(true);
+    try {
+      await registerCitizen(signUpName.trim(), signUpEmail.trim(), signUpPassword);
+      onClose();
+      if (onSuccess) onSuccess();
+    } catch (err) {
+      setSignUpErrors({ email: err instanceof Error ? err.message : 'Registration failed. Please try again.' });
+    } finally {
+      setIsBusy(false);
+    }
   };
 
   const getPortalRequirementNote = () => {
@@ -417,9 +436,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
                     <button
                       type="submit"
+                      disabled={isBusy}
                       className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#1F4FE0] py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1840B8] active:bg-[#14338F] cursor-pointer mt-1"
                     >
-                      <span>Sign in to workspace</span>
+                      <span>{isBusy ? 'Signing in…' : 'Sign in to workspace'}</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   </motion.form>
@@ -517,9 +537,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
                     <button
                       type="submit"
+                      disabled={isBusy}
                       className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#1F4FE0] py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1840B8] active:bg-[#14338F] cursor-pointer mt-1"
                     >
-                      <span>Create citizen account</span>
+                      <span>{isBusy ? 'Creating account…' : 'Create citizen account'}</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   </motion.form>

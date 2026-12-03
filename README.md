@@ -1,26 +1,14 @@
 # CityPulse AI
 
-**A civic issue reporting and response workflow for Indian cities.** CityPulse connects resident reports with municipal review, field work, and resolution evidence. Its frontend is designed for city and ward-level use across India, with separate workspaces for residents, municipal officers, and repair crews.
+CityPulse AI is a civic issue reporting and municipal response platform for cities across India. Residents can submit location-based reports; municipal staff can review triage and dispatch work; field crews can document repairs. The repository contains the React frontend, Express/PostgreSQL backend, and a standalone image-classification model.
 
-> **Project status:** the web application is currently a frontend prototype. It runs with local mock data and demo authentication. The `backend/` directory is reserved but has no backend implementation yet. The image classification model in `ml/` is a standalone Python component; it is not currently called by the frontend.
+## Product workflow
 
-## What the product is for
+The application supports citizen, authority, and field-worker workspaces. Complaint routing, priority recommendations, lifecycle transitions, role/jurisdiction checks, and append-only audit events are enforced by the backend. AI recommendations are advisory and remain subject to human review.
 
-A resident can report a street-level issue with a description, photo, voice note, and location. The intended workflow routes the report to the relevant municipal department, lets an officer review or correct the suggested triage, and gives a field crew a work queue for documenting repairs.
+Five current complaint categories are mapped to municipal departments:
 
-The interface presents the following roles:
-
-- **Citizen:** create and follow reports; view submissions and profile details.
-- **Municipal authority:** review the complaint queue, confirm or override triage, monitor service levels, and inspect a GIS-oriented hotspot view.
-- **Field crew:** view assigned work, update progress, and provide repair evidence.
-
-The role screens and interactions are useful for demonstrating the product workflow. Authentication, authorization, persistence, dispatch, and audit records are currently demo behavior and must be enforced by a backend before production use.
-
-## Civic issue taxonomy
-
-The project uses these five categories and default municipal department mappings:
-
-| Issue category | Department |
+| Category | Department |
 | --- | --- |
 | Pothole | Roads & Public Works |
 | Garbage Accumulation | Sanitation & Solid Waste |
@@ -28,148 +16,149 @@ The project uses these five categories and default municipal department mappings
 | Water Leakage | Water Supply & Pipelines |
 | Drainage Problem | Drainage & Sewerage |
 
-The modeled ticket lifecycle is:
+The backend lifecycle includes the frontend's eight familiar stages and also supports `Rejected` and `Reopened` states.
+
+## Repository layout
 
 ```text
-Submitted → AI Analyzed → Authority Verified → Assigned to Field
-          → In Progress → Verification Uploaded → Resolved → Closed
+frontend/  React 19, TypeScript, Vite, Tailwind, maps and landing-page 3D scenes
+backend/   Express 5, TypeScript, Prisma 7, PostgreSQL/PostGIS, JWT and media storage
+ml/        EfficientNetV2-S photo classifier and local HTTP bridge
+CLAUDE.md  Product taxonomy and domain guidance
 ```
 
-The authority workflow is intended to keep a human decision in the loop: an officer can confirm or override a suggested category, department, and priority. The prototype represents those decisions in its local mock state; durable, immutable audit logging requires backend support.
+## Requirements
 
-## Repository map
+- Node.js 20.19 or newer and npm
+- Docker Desktop or Docker Engine with Compose
+- Python 3.11 or newer only when running the ML bridge
 
-```text
-.
-├── frontend/                 React application (Vite, TypeScript)
-│   ├── src/pages/             Landing page and role workspaces
-│   ├── src/components/        Shared layout, forms, maps, and 3D scenes
-│   ├── src/context/            Authentication and language/accessibility state
-│   ├── src/data/               Mock complaint data
-│   ├── src/services/           API integration seams and location helpers
-│   └── package.json
-├── ml/                       Standalone complaint-photo classifier
-│   ├── vision/                 Dataset preparation, training, inference
-│   ├── weights/                Bundled model checkpoint
-│   └── README.md
-├── backend/                  Reserved for backend work; currently empty
-├── CLAUDE.md                 Domain rules and engineering guidance
-└── README.md
+## Local setup
+
+### 1. Configure the backend
+
+In PowerShell:
+
+```powershell
+cd backend
+Copy-Item .env.example .env
+npm install
+npm run secrets:generate
 ```
 
-## Frontend technology
+Put three different generated values into `.env` as `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, and `MEDIA_URL_SECRET`. Set `SEED_DEMO_PASSWORD` to a development password of at least eight characters containing a letter and a digit.
 
-- React 19, TypeScript, and Vite
-- Tailwind CSS v4 with locally composed UI components and Radix primitives
-- React Router for routes and role workspace navigation
-- Framer Motion for interface animation
-- Three.js / React Three Fiber for the landing-page dioramas
-- MapLibre GL and `react-map-gl` for the GIS view
-- Recharts and Lucide icons
+The relevant local `.env` values are:
 
-### Run locally
+```dotenv
+NODE_ENV=development
+PORT=4000
+API_VERSION=v1
+DATABASE_URL=postgresql://citypulse:citypulse_dev_password@localhost:5432/citypulse
+TEST_DATABASE_URL=postgresql://citypulse:citypulse_dev_password@localhost:5432/citypulse_test
+CORS_ORIGIN=http://localhost:5173,http://localhost:5174
+JWT_ACCESS_SECRET=<unique generated secret, at least 32 characters>
+JWT_REFRESH_SECRET=<different generated secret, at least 32 characters>
+MEDIA_URL_SECRET=<different generated secret, at least 32 characters>
+AI_PROVIDER=disabled
+SEED_DEMO_PASSWORD=<development password>
+```
 
-Requirements: Node.js and npm. The application is in `frontend/`.
+The remaining settings and local defaults are documented in [`backend/.env.example`](backend/.env.example). Do not commit populated environment files or reuse these development credentials outside a local environment.
 
-```bash
+### 2. Start PostgreSQL/PostGIS and seed demo records
+
+From `backend/`:
+
+```powershell
+docker compose up -d db
+npm run db:deploy
+npm run db:seed
+```
+
+The seed creates fictional Ludhiana demo wards, departments, policies, complaints, and role accounts. All seeded users use the `SEED_DEMO_PASSWORD` value. Demo sign-in emails:
+
+| Role | Email | Badge |
+| --- | --- | --- |
+| Citizen — Arjun Sharma | `arjun.sharma@example.com` | `CIT-1042` |
+| Authority — Harpreet Singh | `commissioner@citypulse-demo.example.com` | `MC-OFF-08` |
+| Field worker — Rajesh Kumar | `rajesh.crew4@citypulse-demo.example.com` | `CREW-RD-04` |
+
+Other seeded demo users are defined in [`backend/prisma/seed.ts`](backend/prisma/seed.ts). Seeded locations are demonstration fixtures, not official municipal records or a national municipal directory.
+
+### 3. Run the backend
+
+In a backend terminal:
+
+```powershell
+cd backend
+npm run dev
+```
+
+The API listens at `http://localhost:4000/api/v1`; Swagger UI is at `http://localhost:4000/api/docs`. The backend defaults to disabled AI inference, which leaves new cases in the manual-review workflow.
+
+### 4. Connect and run the frontend
+
+Create `frontend/.env.local`:
+
+```dotenv
+VITE_USE_MOCK_API=false
+VITE_API_BASE_URL=http://localhost:4000/api/v1
+```
+
+Then run:
+
+```powershell
 cd frontend
 npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite (normally `http://localhost:5173`). The app does not need a backend to start in its default mock mode.
+Use the Vite URL printed in the terminal (usually `http://localhost:5173`). Port `5174` is also allowed by the backend CORS defaults. Set `VITE_USE_MOCK_API=true` or omit the variable to use the local prototype data and quick demo buttons.
 
-Useful frontend commands:
+### Optional: run the local photo model
 
-```bash
-npm run lint
-npm run build
-npm run preview
-```
+Install the pinned ML dependencies and start the bridge in a third terminal:
 
-`npm run build` runs the TypeScript project build before creating the Vite production bundle.
-
-### Demo access
-
-Open **Sign in** and use the evaluator quick-access options for the Citizen, Municipal Officer, or Field Crew role. The app stores the selected demo user in browser local storage. The sign-in and registration forms are not connected to an identity provider and do not provide production authentication.
-
-## Frontend behavior and integration boundary
-
-The root route (`/`) is the public landing page. The role workspaces use these routes:
-
-| Route | Workspace |
-| --- | --- |
-| `/citizen` | Citizen report form |
-| `/citizen/submission` | Citizen submissions |
-| `/citizen/profile` | Citizen profile |
-| `/authority` | Authority command center and triage queue |
-| `/authority/map` | GIS hotspot/map workspace |
-| `/authority/profile` | Authority profile and settings |
-| `/worker` | Field crew queue |
-| `/worker/completed` | Completed field work |
-| `/worker/profile` | Worker profile and settings |
-| `/map` | Redirects to `/authority/map` |
-
-Access checks in `AuthContext` control which screens demo users can open. These checks happen in the browser and are not a security boundary.
-
-`frontend/src/services/api.ts` defines the current service integration seam. `USE_MOCK_API` is set to `true`, so complaint data, triage decisions, and dispatch updates use local mock behavior. `API_BASE_URL` reads `VITE_API_URL` and otherwise defaults to `http://localhost:8000/api/v1`; setting the URL alone does **not** turn mock mode off. When a backend is ready, the frontend integration must be deliberately switched to live mode and aligned with the API's authentication, request/response schemas, and error handling.
-
-The current API seam expects:
-
-- `GET /complaints` — fetch the authority complaint queue
-- `PATCH /complaints/{complaintId}/triage` — submit a confirm/override decision
-- `POST /complaints/{complaintId}/dispatch` — dispatch a complaint to a field crew
-
-These are frontend expectations, not a claim that a server implementing them exists.
-
-## Languages and accessibility
-
-The language control lists English and India's 22 scheduled languages. The translation context updates the document language and text direction, persists the selected language, and uses curated local translations for common civic labels. Other public interface text is translated in batches through Google's web translation endpoint and cached in the browser. Translation quality and language-code support depend on that external service; failures leave untranslated text in its original language. The BHASHINI plugin URL is recorded as an integration reference, but the plugin is not loaded as the current translation engine.
-
-To limit data sharing, translation requests are intended for public interface text only. Form values are not read, and known report descriptions, record locations, names, identifiers, and numeric telemetry are excluded or marked `data-no-translate`. This is not a substitute for a formal privacy review before using real user data.
-
-The interface also includes a skip-to-main link, font-size controls, a high-contrast mode, keyboard-operable language selection, and reduced-motion handling in the landing experience. These controls are helpful accessibility features, but the project has not been certified against GIGW or another formal accessibility standard.
-
-## Standalone image classifier
-
-The `ml/` package contains an EfficientNetV2-S photo classifier with a checkpoint at `ml/weights/citypulse-vision.pt`. It predicts one of five image labels: pothole, garbage, streetlight, water leakage, or drainage. The classifier returns a model score; that score is **not calibrated confidence** and should not be treated as a final civic decision. Human review remains necessary.
-
-Install its Python dependencies from the repository root:
-
-```bash
+```powershell
 python -m pip install -r ml/requirements.txt
+python -m ml.service
 ```
 
-Run inference on a photo:
+Set these backend environment values and restart the API:
 
-```bash
-python -m ml.vision.classifier path/to/photo.jpg
+```dotenv
+AI_PROVIDER=http
+AI_SERVICE_URL=http://127.0.0.1:8001
+AI_SERVICE_API_KEY=
 ```
 
-Python integration:
+The bridge classifies the first uploaded image only. It does not perform NLP or before/after repair similarity. The image confidence is uncalibrated and all predictions request human review. If the Python service or model is unavailable, the backend records inference failure and preserves manual review. The classifier checkpoint is [`ml/weights/citypulse-vision.pt`](ml/weights/citypulse-vision.pt).
 
-```python
-from PIL import Image
-from ml.vision.classifier import PhotoClassifier
+## Integration and API
 
-classifier = PhotoClassifier()
-with Image.open("path/to/photo.jpg") as photo:
-    label, score = classifier.predict(photo)
+The frontend API client is in [`frontend/src/services/api.ts`](frontend/src/services/api.ts). It supports mock/live selection, JWT bearer auth with refresh, complaint create/list, officer triage and dispatch, worker start and repair evidence, timelines, hotspot data, and ward analytics. The backend API groups are mounted under `/api/v1`: `auth`, `users`, `complaints`, `work-orders`, `authority`, `geo`, `analytics`, `notifications`, `admin`, `media`, and `reference`.
 
-print(label, score)
+Complaint image uploads use multipart form fields named `photos` (up to five report photos) and `evidence` (repair evidence). Media is re-encoded and served through signed, expiring URLs. Authenticated endpoints enforce role and municipal jurisdiction permissions. The backend owns authoritative lifecycle and audit state.
+
+## Checks
+
+```powershell
+cd backend
+npm run typecheck
+npm run lint
+npm test
+cd ..\frontend
+npm run build
 ```
 
-Training requires a CUDA-enabled PyTorch installation and the source image archives expected by `ml/vision/dataset.py`. The archives are not included in this repository. The training command and options are documented in [ml/README.md](ml/README.md). The bundled checkpoint's internal evaluation is limited; in particular, streetlight performance needs independent evaluation before operational use.
+Backend unit tests do not require a database. Integration tests require the disposable `TEST_DATABASE_URL`; they are not safe to run against production data. The project includes both unit and integration suites in `backend/tests/`.
 
-## Current limitations and next integration work
+## Further documentation
 
-- There is no implemented backend in this repository. Reports, user state, triage decisions, and dispatch are not persisted to a server.
-- Demo sign-in and client-side role checks must be replaced by server-verified identity and authorization.
-- The standalone image model is not connected to report submission or the authority queue.
-- A production service still needs durable ticket storage, media upload and access controls, server-side validation, audit logging, department/ward configuration, and a defined API contract.
-- Translation is machine-generated through an external endpoint for public UI strings; review translations with native speakers and confirm service availability for each language.
-- Product copy about privacy, AI, or civic programs should not be read as legal compliance or a guarantee of municipal service availability.
-
-## Project guidance
-
-See [CLAUDE.md](CLAUDE.md) for the canonical civic categories, department mapping, ticket lifecycle, and implementation conventions. The model-specific guide is [ml/README.md](ml/README.md).
+- [`backend/README.md`](backend/README.md) — backend setup and scripts
+- [`backend/docs/architecture.md`](backend/docs/architecture.md) — service architecture
+- [`backend/docs/frontend-integration.md`](backend/docs/frontend-integration.md) — endpoint contracts and frontend mapping
+- [`backend/docs/ai-integration.md`](backend/docs/ai-integration.md) — inference contract and provider modes
+- [`ml/README.md`](ml/README.md) — model inference, training, and bridge
+- [`CLAUDE.md`](CLAUDE.md) — product and domain rules

@@ -21,7 +21,9 @@ export type TicketStage =
   | 'In Progress'
   | 'Verification Uploaded'
   | 'Resolved'
-  | 'Closed';
+  | 'Closed'
+  | 'Rejected'
+  | 'Reopened';
 
 // Audit Log Entry - Immutable Change Tracking for HITL Workflow
 export interface AuditLogEntry {

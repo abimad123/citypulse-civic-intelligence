@@ -1,4 +1,4 @@
-export type UserRole = 'citizen' | 'authority' | 'worker';
+export type UserRole = 'citizen' | 'authority' | 'worker' | 'admin';
 
 export interface CitizenPreferences {
   phone?: string;
@@ -25,6 +25,7 @@ export interface AuthUser {
   ward?: string;
   phone?: string;
   preferences?: CitizenPreferences;
+  jurisdictions?: unknown[];
 }
 
 export const PORTAL_ROLE_REQUIREMENTS: Record<string, UserRole[]> = {
@@ -38,4 +39,5 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   citizen: 'Citizen Reporter',
   authority: 'Municipal Officer',
   worker: 'Field Repair Crew',
+  admin: 'Administrator',
 };
