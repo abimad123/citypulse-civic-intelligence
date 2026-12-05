@@ -5,10 +5,12 @@ import type { User } from '../../generated/prisma/client.js';
 import { AppError, conflict, unauthenticated } from '../../utils/errors.js';
 import { burnPasswordCheck, hashPassword, verifyPassword } from './password.js';
 import { hashRefreshToken, newRefreshToken, signAccessToken } from './tokens.js';
-import { toAuthUser, userWithProfile } from '../users/user.mapper.js';
-import { sendPasswordResetEmail } from '../../integrations/email/email.service.js';
+import { toAuthUser, userWithProfile, type UserWithProfile } from '../users/user.mapper.js';
+import { sendOtpEmail, sendPasswordResetEmail } from '../../integrations/email/email.service.js';
 import { logger } from '../../utils/logger.js';
 import { hasOtpAttemptsRemaining, hashOtp, isOtpExpired, verifyOtp } from './password-reset-otp.js';
+import type { z } from 'zod';
+import type { registerInitiateSchema } from './auth.schemas.js';
 
 export interface ClientInfo {
   userAgent?: string | undefined;
@@ -22,6 +24,8 @@ export interface SessionTokens {
   refreshToken: string;
   refreshTokenExpiresAt: string;
 }
+
+type RegistrationInput = z.infer<typeof registerInitiateSchema>;
 
 async function issueSession(
   user: Pick<User, 'id' | 'role'>,
@@ -98,6 +102,112 @@ export async function registerCitizen(
   return { user: toAuthUser(user), tokens };
 }
 
+export async function initiateCitizenRegistration(input: RegistrationInput): Promise<void> {
+  const existing = await prisma.user.findUnique({ where: { email: input.email }, select: { id: true } });
+  if (existing) throw new AppError(409, 'EMAIL_ALREADY_REGISTERED', 'An account with this email already exists');
+
+  const passwordHash = await hashPassword(input.password);
+  const code = String(randomInt(100_000, 999_999));
+  const dpdpConsentAt = new Date().toISOString();
+  await prisma.registrationOtp.updateMany({
+    where: { email: input.email, usedAt: null },
+    data: { usedAt: new Date() },
+  });
+  const otp = await prisma.registrationOtp.create({
+    data: {
+      email: input.email,
+      payloadJson: {
+        fullName: input.fullName,
+        passwordHash,
+        phone: input.phone,
+        pincode: input.pincode,
+        ...(input.latitude !== undefined ? { latitude: input.latitude, longitude: input.longitude } : {}),
+        dpdpConsentAt,
+      },
+      codeHash: hashOtp(code),
+      expiresAt: new Date(Date.now() + 10 * 60_000),
+    },
+  });
+  try {
+    await sendOtpEmail({ to: input.email, code, expiresInMinutes: 10 }, 'registration');
+  } catch (err) {
+    await prisma.registrationOtp.update({ where: { id: otp.id }, data: { usedAt: new Date() } });
+    logger.error({ err }, 'Could not deliver registration verification email');
+    throw new AppError(503, 'SERVICE_UNAVAILABLE', 'Could not send verification email; please try again');
+  }
+}
+
+export async function verifyCitizenRegistration(email: string, code: string, client: ClientInfo) {
+  const otp = await prisma.registrationOtp.findFirst({
+    where: { email, usedAt: null, expiresAt: { gt: new Date() } },
+    orderBy: { createdAt: 'desc' },
+  });
+  if (!otp || isOtpExpired(otp.expiresAt)) {
+    throw new AppError(400, 'INVALID_OR_EXPIRED_OTP', 'Invalid or expired verification code');
+  }
+  if (!hasOtpAttemptsRemaining(otp.attempts)) {
+    await prisma.registrationOtp.updateMany({ where: { id: otp.id, usedAt: null }, data: { usedAt: new Date() } });
+    throw new AppError(429, 'OTP_MAX_ATTEMPTS', 'Too many incorrect verification codes; request a new code');
+  }
+  if (!verifyOtp(code, otp.codeHash)) {
+    const now = new Date();
+    const nextAttempts = otp.attempts + 1;
+    const updated = await prisma.registrationOtp.updateMany({
+      where: { id: otp.id, usedAt: null, attempts: otp.attempts },
+      data: { attempts: { increment: 1 }, ...(nextAttempts >= 5 ? { usedAt: now } : {}) },
+    });
+    if (updated.count === 1 && nextAttempts >= 5) {
+      throw new AppError(429, 'OTP_MAX_ATTEMPTS', 'Too many incorrect verification codes; request a new code');
+    }
+    throw new AppError(400, 'INVALID_OR_EXPIRED_OTP', 'Invalid or expired verification code');
+  }
+
+  const payload = otp.payloadJson as {
+    fullName: string;
+    passwordHash: string;
+    phone: string;
+    pincode: string;
+    latitude?: number;
+    longitude?: number;
+    dpdpConsentAt: string;
+  };
+  const badgeId = await generateCitizenBadge();
+  let user;
+  try {
+    user = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.registrationOtp.updateMany({
+        where: { id: otp.id, usedAt: null, expiresAt: { gt: new Date() }, attempts: { lt: 5 } },
+        data: { usedAt: new Date() },
+      });
+      if (claimed.count !== 1) throw new AppError(400, 'INVALID_OR_EXPIRED_OTP', 'Invalid or expired verification code');
+      return tx.user.create({
+        data: {
+          name: payload.fullName,
+          email,
+          passwordHash: payload.passwordHash,
+          role: 'CITIZEN',
+          badgeId,
+          phone: payload.phone,
+          pincode: payload.pincode,
+          signupLatitude: payload.latitude,
+          signupLongitude: payload.longitude,
+          dpdpConsentAt: new Date(payload.dpdpConsentAt),
+          preferences: { create: { pincode: payload.pincode } },
+        },
+        ...userWithProfile,
+      });
+    });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      await prisma.registrationOtp.updateMany({ where: { id: otp.id, usedAt: null }, data: { usedAt: new Date() } });
+      throw new AppError(409, 'EMAIL_ALREADY_REGISTERED', 'An account with this email already exists');
+    }
+    throw err;
+  }
+  const { tokens } = await issueSession(user, client);
+  return { user: toAuthUser(user as UserWithProfile), tokens };
+}
+
 export async function login(email: string, password: string, client: ClientInfo) {
   const user = await prisma.user.findUnique({ where: { email }, ...userWithProfile });
   if (!user) {
@@ -145,7 +255,15 @@ export async function resetPassword(email: string, code: string, newPassword: st
     throw new AppError(429, 'OTP_MAX_ATTEMPTS', 'Too many incorrect verification codes; request a new code');
   }
   if (!verifyOtp(code, otp.codeHash)) {
-    await prisma.passwordResetOtp.updateMany({ where: { id: otp.id, usedAt: null }, data: { attempts: { increment: 1 } } });
+    const now = new Date();
+    const nextAttempts = otp.attempts + 1;
+    const updated = await prisma.passwordResetOtp.updateMany({
+      where: { id: otp.id, usedAt: null, attempts: otp.attempts },
+      data: { attempts: { increment: 1 }, ...(nextAttempts >= 5 ? { usedAt: now } : {}) },
+    });
+    if (updated.count === 1 && nextAttempts >= 5) {
+      throw new AppError(429, 'OTP_MAX_ATTEMPTS', 'Too many incorrect verification codes; request a new code');
+    }
     throw new AppError(400, 'INVALID_OR_EXPIRED_OTP', 'Invalid or expired verification code');
   }
 

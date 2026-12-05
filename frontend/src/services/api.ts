@@ -169,6 +169,33 @@ export async function apiRegister(name: string, email: string, password: string,
   return data.user;
 }
 
+export interface RegistrationInput {
+  fullName: string;
+  email: string;
+  password: string;
+  phone: string;
+  pincode: string;
+  latitude?: number;
+  longitude?: number;
+  dpdpConsent: true;
+}
+
+export async function apiInitiateRegistration(input: RegistrationInput) {
+  return request<{ message: string }>('/auth/register/initiate', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }, false);
+}
+
+export async function apiVerifyRegistration(email: string, otp: string) {
+  const data = await request<{ user: ApiUser; tokens: AuthTokens }>('/auth/register/verify', {
+    method: 'POST',
+    body: JSON.stringify({ email, otp }),
+  }, false);
+  saveTokens(data.tokens);
+  return data.user;
+}
+
 export async function apiForgotPassword(email: string) {
   return request<{ message: string }>('/auth/forgot-password', {
     method: 'POST',

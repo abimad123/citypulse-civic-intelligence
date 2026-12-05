@@ -3,7 +3,7 @@ import { parse } from '../../middlewares/validate.js';
 import { principal } from '../../middlewares/auth.js';
 import { created, ok } from '../../utils/http.js';
 import * as auth from './auth.service.js';
-import { forgotPasswordSchema, loginSchema, logoutSchema, refreshSchema, registerSchema, resetPasswordSchema } from './auth.schemas.js';
+import { forgotPasswordSchema, loginSchema, logoutSchema, parseRegisterInitiate, refreshSchema, registerSchema, registerVerifySchema, resetPasswordSchema } from './auth.schemas.js';
 import { getMe } from '../users/user.service.js';
 
 const client = (req: Request) => ({ userAgent: req.get('user-agent'), ipAddress: req.ip });
@@ -11,6 +11,17 @@ const client = (req: Request) => ({ userAgent: req.get('user-agent'), ipAddress:
 export async function register(req: Request, res: Response) {
   const input = parse(registerSchema, req.body);
   created(res, await auth.registerCitizen(input, client(req)));
+}
+
+export async function registerInitiate(req: Request, res: Response) {
+  const input = parseRegisterInitiate(req.body);
+  await auth.initiateCitizenRegistration(input);
+  ok(res, { message: 'A 6-digit verification code has been sent to your email.' });
+}
+
+export async function registerVerify(req: Request, res: Response) {
+  const input = parse(registerVerifySchema, req.body);
+  ok(res, await auth.verifyCitizenRegistration(input.email, input.otp, client(req)));
 }
 
 export async function login(req: Request, res: Response) {

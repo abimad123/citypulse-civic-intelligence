@@ -27,7 +27,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   targetPortal,
   onSuccess,
 }) => {
-  const { login, loginAsDemo, registerCitizen } = useAuth();
+  const { login, loginAsDemo, initiateCitizenRegistration, verifyCitizenRegistration } = useAuth();
   const [tab, setTab] = useState<'signin' | 'signup'>('signin');
   const [isBusy, setIsBusy] = useState(false);
   const [resetStep, setResetStep] = useState<'request' | 'verify' | null>(null);
@@ -50,7 +50,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [signUpEmail, setSignUpEmail] = useState('');
   const [signUpPassword, setSignUpPassword] = useState('');
   const [showSignUpPassword, setShowSignUpPassword] = useState(false);
-  const [signUpErrors, setSignUpErrors] = useState<{ name?: string; email?: string; password?: string }>({});
+  const [signUpPhone, setSignUpPhone] = useState('');
+  const [signUpPincode, setSignUpPincode] = useState('');
+  const [signUpLocation, setSignUpLocation] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [locationStatus, setLocationStatus] = useState('');
+  const [dpdpConsent, setDpdpConsent] = useState(false);
+  const [signUpStep, setSignUpStep] = useState<'details' | 'verify'>('details');
+  const [signUpOtp, setSignUpOtp] = useState('');
+  const [signUpError, setSignUpError] = useState('');
+  const [signUpMessage, setSignUpMessage] = useState('');
+  const [signUpErrors, setSignUpErrors] = useState<{ name?: string; email?: string; password?: string; phone?: string; pincode?: string; consent?: string }>({});
 
   if (!isOpen) return null;
 
@@ -110,7 +119,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleSignUpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const errors: { name?: string; email?: string; password?: string } = {};
+    const errors: { name?: string; email?: string; password?: string; phone?: string; pincode?: string; consent?: string } = {};
 
     if (!signUpName.trim()) {
       errors.name = 'Please enter your full name.';
@@ -128,22 +137,96 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       errors.password = 'Use at least 8 characters with a letter and a number.';
     }
 
+    if (!/^[6-9]\d{9}$/.test(signUpPhone)) errors.phone = 'Enter a valid 10-digit Indian mobile number.';
+    if (!/^[1-9][0-9]{5}$/.test(signUpPincode)) errors.pincode = 'Enter a valid 6-digit Indian pincode.';
+    if (!dpdpConsent) errors.consent = 'Consent is required to create a citizen account.';
+
     if (Object.keys(errors).length > 0) {
       setSignUpErrors(errors);
       return;
     }
 
     setSignUpErrors({});
+    setSignUpError('');
     setIsBusy(true);
     try {
-      await registerCitizen(signUpName.trim(), signUpEmail.trim(), signUpPassword);
-      onClose();
-      if (onSuccess) onSuccess();
+      await initiateCitizenRegistration({
+        fullName: signUpName.trim(),
+        email: signUpEmail.trim().toLowerCase(),
+        password: signUpPassword,
+        phone: signUpPhone,
+        pincode: signUpPincode,
+        ...(signUpLocation ? signUpLocation : {}),
+        dpdpConsent: true,
+      });
+      setSignUpStep('verify');
+      setSignUpOtp('');
+      setSignUpMessage('A verification code has been sent to your email.');
     } catch (err) {
-      setSignUpErrors({ email: err instanceof Error ? err.message : 'Registration failed. Please try again.' });
+      setSignUpError(err instanceof Error ? err.message : 'Registration failed. Please try again.');
     } finally {
       setIsBusy(false);
     }
+  };
+
+  const handleVerifyRegistration = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(signUpOtp)) {
+      setSignUpError('Enter the 6-digit verification code.');
+      return;
+    }
+    setIsBusy(true);
+    setSignUpError('');
+    try {
+      await verifyCitizenRegistration(signUpEmail.trim().toLowerCase(), signUpOtp);
+      onClose();
+      if (onSuccess) onSuccess();
+    } catch (err) {
+      setSignUpError(err instanceof Error ? err.message : 'Verification failed. Check the code and try again.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleResendRegistrationOtp = async () => {
+    setIsBusy(true);
+    setSignUpError('');
+    try {
+      await initiateCitizenRegistration({
+        fullName: signUpName.trim(),
+        email: signUpEmail.trim().toLowerCase(),
+        password: signUpPassword,
+        phone: signUpPhone,
+        pincode: signUpPincode,
+        ...(signUpLocation ? signUpLocation : {}),
+        dpdpConsent: true,
+      });
+      setSignUpOtp('');
+      setSignUpMessage('A new verification code has been sent to your email.');
+    } catch (err) {
+      setSignUpError(err instanceof Error ? err.message : 'Could not resend the code. Please try again.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleUseLiveLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationStatus('Location is unavailable in this browser. You can continue without it.');
+      return;
+    }
+    setLocationStatus('Getting your location…');
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setSignUpLocation({ latitude: coords.latitude, longitude: coords.longitude });
+        setLocationStatus('One-time registration location captured.');
+      },
+      () => {
+        setSignUpLocation(null);
+        setLocationStatus('Location not shared. You can continue without it.');
+      },
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 },
+    );
   };
 
   const handleForgotPassword = async (e: React.FormEvent) => {
@@ -341,14 +424,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
 
           {/* Right Form Panel */}
-          <div className="md:col-span-7 bg-white p-6 sm:p-8 flex flex-col justify-between">
+          <div className="md:col-span-7 bg-white p-6 sm:p-8 flex flex-col justify-between max-h-[85vh] overflow-y-auto">
             <div>
               {/* Header with Title and Close Button */}
               <div className="flex items-start justify-between pb-4">
                 <div>
-                  <h2 className="text-lg font-bold text-[#0F1B2A]">{resetStep ? 'Reset your password' : 'Welcome to CityPulse'}</h2>
+                  <h2 className="text-lg font-bold text-[#0F1B2A]">{resetStep ? 'Reset your password' : signUpStep === 'verify' && tab === 'signup' ? 'Verify your email' : 'Welcome to CityPulse'}</h2>
                   <p className="text-xs text-[#5B6B7C] mt-0.5">
-                    {resetStep ? 'Verify your email to choose a new password' : tab === 'signin'
+                    {resetStep ? 'Verify your email to choose a new password' : signUpStep === 'verify' && tab === 'signup' ? 'Enter the code to create your citizen account' : tab === 'signin'
                       ? 'Sign in to access your municipal workspace'
                       : 'Create your citizen account in seconds'}
                   </p>
@@ -374,7 +457,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               )}
 
               {/* Mobile Quick Evaluator Buttons (< md only) */}
-              {!resetStep && <div className="block md:hidden mb-4 p-3 rounded-xl border border-[#E3E8EE] bg-[#F5F7FA] space-y-2">
+              {!resetStep && !(tab === 'signup' && signUpStep === 'verify') && <div className="block md:hidden mb-4 p-3 rounded-xl border border-[#E3E8EE] bg-[#F5F7FA] space-y-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B6B7C] block">
                   {USE_MOCK_API ? 'Quick Demo Access (1-Click)' : 'Fill a seeded demo email'}
                 </span>
@@ -404,7 +487,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>}
 
               {/* Framer Motion Sliding Mode Switcher */}
-              {!resetStep && <div className="relative flex rounded-lg border border-[#E3E8EE] bg-[#F5F7FA] p-1 mb-5">
+              {!resetStep && !(tab === 'signup' && signUpStep === 'verify') && <div className="relative flex rounded-lg border border-[#E3E8EE] bg-[#F5F7FA] p-1 mb-5">
                 <button
                   type="button"
                   onClick={() => {
@@ -560,6 +643,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   </motion.form>
+                ) : signUpStep === 'verify' ? (
+                  <motion.form key="signup-verify-form" noValidate onSubmit={handleVerifyRegistration} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }} className="space-y-4">
+                    <p className="text-xs leading-relaxed text-[#5B6B7C]">A 6-digit verification code was sent to <strong className="text-[#0F1B2A]">{signUpEmail.trim().toLowerCase()}</strong>.</p>
+                    {signUpMessage && <p role="status" className="text-xs text-emerald-700">{signUpMessage}</p>}
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#0F1B2A]">Email verification code</label>
+                      <input autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={signUpOtp} onChange={(e) => setSignUpOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} className="cp-mono w-full rounded-lg border border-[#CBD3DD] px-3 py-2 text-sm tracking-[0.3em] text-[#0F1B2A] focus:border-[#1F4FE0] focus:outline-none focus:ring-1 focus:ring-[#1F4FE0]" placeholder="000000" />
+                    </div>
+                    {signUpError && <p role="alert" className="text-xs text-[#C23B22]">{signUpError}</p>}
+                    <button type="submit" disabled={isBusy} className="w-full rounded-lg bg-[#1F4FE0] py-2.5 text-sm font-semibold text-white hover:bg-[#1840B8] disabled:opacity-60">{isBusy ? 'Verifying…' : 'Verify & Create Account'}</button>
+                    <div className="flex items-center justify-between text-xs">
+                      <button type="button" onClick={handleResendRegistrationOtp} disabled={isBusy} className="font-semibold text-[#1F4FE0] hover:underline disabled:opacity-60">Resend OTP</button>
+                      <button type="button" onClick={() => { setSignUpStep('details'); setSignUpError(''); }} className="text-[#5B6B7C] hover:text-[#0F1B2A]">Edit details</button>
+                    </div>
+                  </motion.form>
                 ) : (
                   <motion.form
                     key="signup-form"
@@ -647,18 +745,39 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       )}
                     </div>
 
-                    {/* Calm automatic ward / GPS detection note */}
-                    <p className="text-[11px] text-[#5B6B7C] leading-normal pt-0.5">
-                      Your municipal ward and GPS coordinates are detected automatically when you report an issue.
-                    </p>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#0F1B2A]">Mobile Number</label>
+                      <div className="flex overflow-hidden rounded-lg border border-[#CBD3DD] focus-within:border-[#1F4FE0] focus-within:ring-1 focus-within:ring-[#1F4FE0]">
+                        <span className="flex items-center border-r border-[#E3E8EE] bg-[#F5F7FA] px-3 text-sm font-semibold text-[#44546A]">+91</span>
+                        <input type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={signUpPhone} onChange={(e) => { setSignUpPhone(e.target.value.replace(/\D/g, '').slice(0, 10)); if (signUpErrors.phone) setSignUpErrors((prev) => ({ ...prev, phone: undefined })); }} placeholder="9876543210" className="min-w-0 flex-1 px-3 py-2 text-sm text-[#0F1B2A] outline-none" />
+                      </div>
+                      {signUpErrors.phone && <p role="alert" className="mt-1.5 text-xs text-[#C23B22]">{signUpErrors.phone}</p>}
+                    </div>
 
-                    <button
-                      type="submit"
-                      disabled={isBusy}
-                      className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#1F4FE0] py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1840B8] active:bg-[#14338F] cursor-pointer mt-1"
-                    >
-                      <span>{isBusy ? 'Creating account…' : 'Create citizen account'}</span>
-                      <ArrowRight className="w-4 h-4" />
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#0F1B2A]">6-digit Pincode</label>
+                      <input type="text" inputMode="numeric" autoComplete="postal-code" maxLength={6} value={signUpPincode} onChange={(e) => { setSignUpPincode(e.target.value.replace(/\D/g, '').slice(0, 6)); if (signUpErrors.pincode) setSignUpErrors((prev) => ({ ...prev, pincode: undefined })); }} placeholder="141002" className="w-full rounded-lg border border-[#CBD3DD] px-3 py-2 text-sm text-[#0F1B2A] focus:border-[#1F4FE0] focus:outline-none focus:ring-1 focus:ring-[#1F4FE0]" />
+                      {signUpErrors.pincode && <p role="alert" className="mt-1.5 text-xs text-[#C23B22]">{signUpErrors.pincode}</p>}
+                    </div>
+
+                    <div className="rounded-lg border border-[#E3E8EE] bg-[#F9FAFC] p-3">
+                      <button type="button" onClick={handleUseLiveLocation} className="text-xs font-semibold text-[#1F4FE0] hover:underline">Use Live Location</button>
+                      <p role="status" className="mt-1 text-[11px] text-[#5B6B7C]">{locationStatus || 'Optional. Shares your location once for registration only.'}</p>
+                      {signUpLocation && <p className="cp-mono mt-1 text-[10px] text-[#7A8999]">{signUpLocation.latitude.toFixed(5)}, {signUpLocation.longitude.toFixed(5)}</p>}
+                    </div>
+
+                    <div className="rounded-lg border border-[#E3E8EE] p-3">
+                      <label className="flex cursor-pointer items-start gap-2.5 text-[11px] leading-relaxed text-[#44546A]">
+                        <input type="checkbox" checked={dpdpConsent} onChange={(e) => { setDpdpConsent(e.target.checked); if (e.target.checked) setSignUpErrors((prev) => ({ ...prev, consent: undefined })); }} className="mt-0.5 h-4 w-4 shrink-0 accent-[#1F4FE0]" />
+                        <span><strong className="mb-0.5 block text-xs text-[#0F1B2A]">DPDP Act 2023 Consent</strong>“I consent to CityPulse storing my name, phone, email, and one-time location/pincode for civic grievance resolution in accordance with the DPDP Act 2023.”</span>
+                      </label>
+                      {signUpErrors.consent && <p role="alert" className="mt-1.5 text-xs text-[#C23B22]">{signUpErrors.consent}</p>}
+                    </div>
+
+                    {signUpError && <p role="alert" className="text-xs text-[#C23B22]">{signUpError}</p>}
+                    <button type="submit" disabled={isBusy || !dpdpConsent} className="mt-1 flex w-full items-center justify-center gap-2 rounded-lg bg-[#1F4FE0] py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1840B8] active:bg-[#14338F] disabled:cursor-not-allowed disabled:opacity-50">
+                      <span>{isBusy ? 'Sending…' : 'Send Verification OTP'}</span>
+                      <ArrowRight className="h-4 w-4" />
                     </button>
                   </motion.form>
                 )}

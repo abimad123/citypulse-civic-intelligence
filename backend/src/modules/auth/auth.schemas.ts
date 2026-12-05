@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AppError } from '../../utils/errors.js';
 
 export const passwordSchema = z
   .string()
@@ -42,3 +43,33 @@ export const resetPasswordSchema = z.object({
   otp: z.string().regex(/^\d{6}$/, 'OTP must be 6 digits'),
   newPassword: passwordSchema,
 }).strict();
+
+export const registerInitiateSchema = z.object({
+  fullName: z.string().trim().min(2).max(100),
+  email: z.string().trim().toLowerCase().email().max(254),
+  password: passwordSchema,
+  phone: z.string().trim().regex(/^[6-9]\d{9}$/, 'Indian 10-digit mobile number expected').transform((v) => `+91${v}`),
+  pincode: z.string().regex(/^[1-9][0-9]{5}$/, 'Enter a valid 6-digit Indian pincode'),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
+  dpdpConsent: z.literal(true),
+}).strict().refine((v) => (v.latitude === undefined) === (v.longitude === undefined), {
+  message: 'Latitude and longitude must be provided together',
+  path: ['latitude'],
+});
+
+export const registerVerifySchema = z.object({
+  email: z.string().trim().toLowerCase().email().max(254),
+  otp: z.string().regex(/^\d{6}$/, 'OTP must be 6 digits'),
+}).strict();
+
+export function parseRegisterInitiate(input: unknown): z.infer<typeof registerInitiateSchema> {
+  if (!input || typeof input !== 'object' || (input as { dpdpConsent?: unknown }).dpdpConsent !== true) {
+    throw new AppError(400, 'DPDP_CONSENT_REQUIRED', 'DPDP Act 2023 consent is required');
+  }
+  const result = registerInitiateSchema.safeParse(input);
+  if (!result.success) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', result.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
+  }
+  return result.data;
+}
