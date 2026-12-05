@@ -112,3 +112,52 @@ export function interpretOutcome(
     }
   }
 }
+
+const cues: Record<Exclude<ComplaintCategory, 'UNKNOWN'>, string[]> = {
+  POTHOLE: ['pothole', 'gaddha', 'crater', 'road', 'sadak', 'asphalt', 'khadda', 'खड्डा', 'ਸੜਕ'],
+  GARBAGE_ACCUMULATION: ['garbage', 'kachra', 'trash', 'waste', 'dump', 'कचरा', 'ਕੂੜਾ'],
+  DAMAGED_STREETLIGHT: ['light', 'pole', 'wire', 'dark', 'streetlight', 'बत्ती', 'ਲਾਈਟ'],
+  WATER_LEAKAGE: ['water', 'pipe', 'leak', 'pipeline', 'पानी', 'लीक', 'ਪਾਣੀ'],
+  DRAINAGE_PROBLEM: ['drain', 'sewer', 'sewage', 'overflow', 'blocked gutter', 'नाली', 'ਸੀਵਰੇਜ'],
+};
+
+export function fuseCivicEvidence(
+  t: InterpretedTriage,
+  text: { title?: string | undefined; description: string; reported?: ComplaintCategory | undefined },
+): InterpretedTriage {
+  if (t.status !== 'SUCCEEDED') return t;
+  const src = `${text.title ?? ''} ${text.description}`.toLocaleLowerCase();
+  const hits = Object.entries(cues).map(([category, words]) => ({
+    category: category as Exclude<ComplaintCategory, 'UNKNOWN'>,
+    count: words.filter((word) => src.includes(word)).length,
+  })).sort((a, b) => b.count - a.count);
+  const top = hits[0];
+  const textCategory = top?.count ? top.category : text.reported && text.reported !== 'UNKNOWN' ? text.reported : null;
+  const textConfidence = textCategory ? Math.min(0.96, 0.7 + Math.min(top?.count ?? 0, 3) * 0.08) : t.textConfidence ?? 0.35;
+  const imgCat = t.imageCategory;
+  const imgConf = t.imageConfidence;
+  const conflict = Boolean(imgCat && textCategory && imgCat !== textCategory);
+  const useText = Boolean(textCategory && conflict && imgConf != null && imgConf < 0.75);
+  const predictedCategory = useText ? textCategory : t.predictedCategory ?? textCategory;
+  const overallScore = useText
+    ? Math.max(0.5, Math.min(0.99, textConfidence * 0.72 + (imgConf ?? 0) * 0.28))
+    : t.fusionScore ?? (imgConf != null ? (imgConf + textConfidence) / 2 : textConfidence);
+  const urgencyTerms = ['urgent', 'danger', 'accident', 'injury', 'hospital', 'school', 'blocked', 'overflow', 'unsafe', 'emergency', 'खतरा', 'ਹਾਦਸਾ'];
+  const textUrgency = Math.min(0.99, Math.max(0.35, 0.42 + urgencyTerms.filter((word) => src.includes(word)).length * 0.13 + (text.reported ? 0.08 : 0)));
+  const metadata = {
+    source: t.rawResponse,
+    fusion: { textCategory, textConfidence, imageCategory: imgCat, imageConfidence: imgConf, conflict, selectedBy: useText ? 'text-and-citizen-evidence' : 'model' },
+    textUrgency,
+    overallScore,
+  };
+  return {
+    ...t,
+    predictedCategory: predictedCategory ?? null,
+    textCategory: textCategory ?? t.textCategory,
+    textConfidence,
+    fusionScore: overallScore,
+    reviewRecommended: t.reviewRecommended || conflict,
+    reviewReasons: [...new Set([...t.reviewReasons, ...(conflict ? ['TEXT_IMAGE_CATEGORY_CONFLICT'] : []), ...(useText ? ['LOW_IMAGE_CONFIDENCE_TEXT_OVERRIDE'] : [])])],
+    rawResponse: metadata,
+  };
+}

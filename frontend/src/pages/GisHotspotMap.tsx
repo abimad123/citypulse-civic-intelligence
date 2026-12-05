@@ -51,25 +51,21 @@ const WARD_BIAS_FACTOR: Record<string, { populationK: number; underReportMultipl
   'Civil Lines': { populationK: 51, underReportMultiplier: 0.95, forecastFault: 'Water Pipeline Leak' },
 };
 
-const CARTO_LIGHT_STYLE = {
+const ESRI_LIGHT_STYLE = {
   version: 8 as const,
   sources: {
-    'carto-light': {
+    'esri-light': {
       type: 'raster' as const,
-      tiles: [
-        'https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
-        'https://b.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
-        'https://c.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
-      ],
+      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'],
       tileSize: 256,
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
+      attribution: '© OpenStreetMap contributors, © Esri',
     },
   },
   layers: [
     {
-      id: 'carto-light-layer',
+      id: 'esri-light-layer',
       type: 'raster' as const,
-      source: 'carto-light',
+      source: 'esri-light',
       minzoom: 0,
       maxzoom: 20,
     },
@@ -404,7 +400,7 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
             <Map
               {...viewState}
               onMove={(evt) => setViewState(evt.viewState)}
-              mapStyle={CARTO_LIGHT_STYLE}
+              mapStyle={ESRI_LIGHT_STYLE}
               style={{ width: '100%', height: '100%' }}
             >
               <NavigationControl position="top-right" />

@@ -102,6 +102,7 @@ describe('complaint summary DTO compatibility', () => {
         id: '11111111-1111-4111-8111-111111111111',
         ticketNumber: 'TKT-2026-000001',
         reporterId: '22222222-2222-4222-8222-222222222222',
+        citizenReportCount: 1,
         title: 'Deep pothole',
         description: 'Deep pothole on Model Town road',
         reportedCategory: 'POTHOLE',

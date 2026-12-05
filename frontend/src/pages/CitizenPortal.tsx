@@ -510,8 +510,9 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
             return new File([blob], p.name, { type: blob.type || 'image/jpeg' });
           }))).filter((f): f is File => Boolean(f)),
         });
-        onAddComplaint?.(saved);
-        setSubmissionSuccess(saved.ticketNumber || saved.id);
+        if (saved.deduplicated) onUpdateComplaint?.(saved);
+        else onAddComplaint?.(saved);
+        setSubmissionSuccess(saved.deduplicated ? `merged:${saved.masterTicketNumber || saved.ticketNumber || saved.id}` : saved.ticketNumber || saved.id);
         setPhotos([]);
         setDescription('');
         deleteRecording();
@@ -611,8 +612,11 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="w-4 h-4 text-[#1E9E6A] shrink-0" strokeWidth={2} />
             <span>
-              Complaint registered successfully. Ticket reference{' '}
-              <strong className="cp-mono font-bold">{submissionSuccess}</strong> has been forwarded to the municipal dispatch queue.
+              {submissionSuccess.startsWith('merged:') ? (
+                <>Merged with active ticket <strong className="cp-mono font-bold">{submissionSuccess.slice(7)}</strong> so crews can resolve it faster.</>
+              ) : (
+                <>Complaint registered successfully. Ticket reference <strong className="cp-mono font-bold">{submissionSuccess}</strong> has been forwarded to the municipal dispatch queue.</>
+              )}
             </span>
           </div>
           <button

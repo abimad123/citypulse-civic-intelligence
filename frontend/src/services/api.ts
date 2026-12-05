@@ -197,6 +197,13 @@ export async function startWorkOrder(id: string) {
   return request(`/work-orders/${encodeURIComponent(id)}/start`, { method: 'POST', body: '{}' });
 }
 
+export async function addWorkOrderProgress(id: string, note: string) {
+  return request(`/work-orders/${encodeURIComponent(id)}/progress`, {
+    method: 'POST',
+    body: JSON.stringify({ note, photoKind: 'PROGRESS' }),
+  });
+}
+
 export async function acceptWorkOrder(id: string) {
   return request(`/work-orders/${encodeURIComponent(id)}/accept`, { method: 'POST', body: '{}' });
 }
@@ -210,6 +217,25 @@ export async function verifyRepair(id: string, notes: string, imgs: File[]) {
 
 export async function fetchComplaintTimeline(id: string) {
   return request(`/complaints/${encodeURIComponent(id)}/timeline`);
+}
+
+export async function fetchComplaintDetail(id: string) {
+  const data = await request<Record<string, unknown>>(`/complaints/${encodeURIComponent(id)}`);
+  return mapComplaint(data);
+}
+
+export async function reviewRepairVerification(id: string, decision: 'APPROVE' | 'REJECT', comment = '') {
+  await request<Record<string, unknown>>(`/complaints/${encodeURIComponent(id)}/verification-review`, {
+    method: 'POST',
+    body: JSON.stringify({ decision, ...(comment.trim() ? { comment: comment.trim() } : {}) }),
+  });
+  if (decision === 'APPROVE') {
+    await request(`/complaints/${encodeURIComponent(id)}/transitions`, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'CLOSE', reason: comment.trim() || 'Repair proof approved and ticket closed by authority.' }),
+    });
+  }
+  return fetchComplaintDetail(id);
 }
 
 export async function fetchComplaints(): Promise<PageRows<CivicComplaint>> {
@@ -301,10 +327,19 @@ function mapComplaint(v: Record<string, unknown>): CivicComplaint {
     'Verification Uploaded': 'Verification Uploaded', 'Resolved': 'Resolved', 'Closed': 'Closed',
     'Rejected': 'Rejected', 'Reopened': 'Reopened',
   };
+  const orders = Array.isArray(v.workOrders) ? v.workOrders as Record<string, unknown>[] : [];
+  const active = orders.find((w) => w.status !== 'CANCELLED') ?? orders[0];
+  const latest = active && typeof active.instructions === 'string' && active.instructions.trim() ? active : undefined;
+  const worker = active?.worker && typeof active.worker === 'object' ? active.worker as Record<string, unknown> : {};
+  const media = Array.isArray(v.media) ? v.media as Record<string, unknown>[] : [];
+  const afterImgs = media.filter((m) => m.kind === 'AFTER_PHOTO').map((m) => resolveMediaUrl(String(m.url ?? ''))).filter(Boolean);
   return {
     ...v,
     id: String(v.id),
     ticketNumber: String(v.ticketNumber ?? ''),
+    officerNotes: typeof v.officerNotes === 'string' ? v.officerNotes : typeof latest?.instructions === 'string' ? latest.instructions : null,
+    workOrderId: typeof active?.id === 'string' ? active.id : undefined,
+    workOrderStatus: typeof active?.status === 'string' ? active.status : undefined,
     title: String(v.title ?? v.category ?? 'Civic report'),
     description: String(v.description ?? ''),
     category: String(v.category ?? 'Unclassified') as CivicCategory,
@@ -316,10 +351,16 @@ function mapComplaint(v: Record<string, unknown>): CivicComplaint {
     lng: Number(v.lng ?? v.longitude ?? 0),
     imageUrl: resolveMediaUrl(String(v.imageUrl ?? '')),
     imageUrls: Array.isArray(v.imageUrls) ? v.imageUrls.map((x) => resolveMediaUrl(String(x))).filter(Boolean) : [],
-    afterImageUrl: resolveMediaUrl(String(v.afterImageUrl ?? '')),
+    afterImageUrl: resolveMediaUrl(String(v.afterImageUrl ?? afterImgs[0] ?? '')),
+    afterImageUrls: Array.isArray(v.afterImageUrls) ? v.afterImageUrls.map((x) => resolveMediaUrl(String(x))).filter(Boolean) : afterImgs,
+    completionNotes: typeof active?.completionNotes === 'string' ? active.completionNotes : null,
+    assignedWorkerName: typeof worker.name === 'string' ? worker.name : null,
+    assignedWorkerBadgeId: typeof worker.badgeId === 'string' ? worker.badgeId : null,
     visionConfidence: safeNum(v.visionConfidence ?? v.aiConfidence),
     nlpConfidence: safeNum(v.nlpConfidence),
     fusionScore: safeNum(v.fusionScore),
+    textUrgency: safeNum(v.textUrgency),
+    overallScore: safeNum(v.overallScore ?? v.fusionScore),
     slaHoursRemaining: safeNum(v.slaHoursRemaining),
     slaDeadline: typeof v.slaDueAt === 'string' ? v.slaDueAt : null,
     createdAt: String(v.createdAt ?? new Date().toISOString()),

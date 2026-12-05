@@ -59,6 +59,7 @@ export async function findWard(
 
 export interface NearbyRow {
   id: string;
+  reporterId: string;
   ticketNumber: string;
   category: ComplaintCategory;
   stage: ComplaintStage;
@@ -73,22 +74,22 @@ export async function findNearbyOpen(
     lat: number;
     lng: number;
     radiusMetres: number;
-    sinceDays: number;
+    sinceDays?: number | undefined;
     category?: ComplaintCategory | undefined;
     excludeId?: string | undefined;
     openStages: ComplaintStage[];
     limit?: number;
   },
 ): Promise<NearbyRow[]> {
-  const since = new Date(Date.now() - args.sinceDays * 86_400_000);
+  const since = args.sinceDays === undefined ? null : new Date(Date.now() - args.sinceDays * 86_400_000);
   const stages = Prisma.join(args.openStages.map((s) => Prisma.sql`${s}::"ComplaintStage"`));
   return db.$queryRaw<NearbyRow[]>`
-    SELECT c."id", c."ticketNumber", c."category", c."stage", c."submittedAt",
+    SELECT c."id", c."reporterId", c."ticketNumber", c."category", c."stage", c."submittedAt",
            ST_Distance(${complaintPoint}, ${pointOf(args.lat, args.lng)}) AS "distanceMetres"
     FROM "Complaint" c
     WHERE ST_DWithin(${complaintPoint}, ${pointOf(args.lat, args.lng)}, ${args.radiusMetres}::float8)
       AND c."stage" IN (${stages})
-      AND c."submittedAt" >= ${since}
+      ${since ? Prisma.sql`AND c."submittedAt" >= ${since}` : Prisma.empty}
       ${args.category ? Prisma.sql`AND c."category" = ${args.category}::"ComplaintCategory"` : Prisma.empty}
       ${args.excludeId ? Prisma.sql`AND c."id" <> ${args.excludeId}::uuid` : Prisma.empty}
     ORDER BY "distanceMetres" ASC

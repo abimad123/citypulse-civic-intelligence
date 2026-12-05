@@ -1,0 +1,2 @@
+ALTER TABLE "Complaint"
+ADD COLUMN "citizenReportCount" INTEGER NOT NULL DEFAULT 1;

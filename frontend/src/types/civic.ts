@@ -41,6 +41,7 @@ export interface CivicComplaint {
   ticketNumber?: string;
   workOrderId?: string;
   workOrderStatus?: string;
+  officerNotes?: string | null;
   title: string;
   description: string;
   category: CivicCategory;
@@ -55,12 +56,21 @@ export interface CivicComplaint {
   imageUrl: string;
   imageUrls?: string[];
   afterImageUrl: string;
+  afterImageUrls?: string[];
+  completionNotes?: string | null;
+  assignedWorkerName?: string | null;
+  assignedWorkerBadgeId?: string | null;
   visionConfidence: number | null;
   nlpConfidence: number | null;
   fusionScore: number | null;
+  textUrgency?: number | null;
+  overallScore?: number | null;
   slaHoursRemaining: number | null;
   slaDeadline?: string | null;
   duplicateCount?: number;
+  citizenReportCount?: number;
+  deduplicated?: boolean;
+  masterTicketNumber?: string;
   createdAt: string;
   auditLogs: AuditLogEntry[];
 }

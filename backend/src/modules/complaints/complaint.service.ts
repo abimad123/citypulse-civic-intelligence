@@ -7,7 +7,7 @@ import { CATEGORY_LABELS, OPEN_STAGES, STAGE_GROUPS } from '../../domain/labels.
 import type { AuthPrincipal } from '../../types/auth.js';
 import { AppError, forbidden, notFound } from '../../utils/errors.js';
 import { aiProvider } from '../../integrations/ai/index.js';
-import { interpretOutcome, type InterpretedTriage } from '../triage/triage.interpret.js';
+import { fuseCivicEvidence, interpretOutcome, type InterpretedTriage } from '../triage/triage.interpret.js';
 import { assessPriority } from '../priority/priority.engine.js';
 import { recommendDepartment } from '../routing/routing.engine.js';
 import { slaDeadline } from '../sla/sla.policy.js';
@@ -119,11 +119,16 @@ export async function createComplaint(
         ? { mimeType: firstPhoto.mimeType, base64: firstPhoto.buffer.toString('base64') }
         : undefined,
   });
-  const triage = interpretOutcome(provider.name, outcome, env.AI_LOW_CONFIDENCE_THRESHOLD);
+  const triage = fuseCivicEvidence(interpretOutcome(provider.name, outcome, env.AI_LOW_CONFIDENCE_THRESHOLD), {
+    title: input.title,
+    description: input.description,
+    reported: input.reportedCategory,
+  });
   const working = chooseWorkingCategory(triage, input.reportedCategory);
 
   // 2) Persist files, then everything else atomically; remove files if the transaction fails.
   const stored = await storeFiles(complaintId, prepared);
+  const merged: { current: { id: string; ticketNumber: string } | null } = { current: null };
   try {
     await prisma.$transaction(
       async (tx) => {
@@ -131,19 +136,68 @@ export async function createComplaint(
         const ward = municipality
           ? await findWard(tx, municipality.id, input.ward, input.latitude, input.longitude)
           : null;
-        const ticketNumber = await nextTicketNumber(tx, now);
-
         const nearby =
           working.category === 'UNKNOWN'
             ? []
             : await findNearbyOpen(tx, {
                 lat: input.latitude,
                 lng: input.longitude,
-                radiusMetres: env.DUPLICATE_RADIUS_METRES,
-                sinceDays: env.DUPLICATE_WINDOW_DAYS,
+                radiusMetres: 50,
                 category: working.category,
                 openStages: OPEN_STAGES,
               });
+
+        const own = nearby.find((n) => n.reporterId === p.userId && now.getTime() - n.submittedAt.getTime() <= 86_400_000);
+        if (own) throw new AppError(409, 'CONFLICT', `You already reported this issue as ${own.ticketNumber}. Add evidence to that ticket instead.`, { ticketNumber: own.ticketNumber });
+
+        const master = nearby.find((n) => n.reporterId !== p.userId && n.distanceMetres <= 35);
+        if (master) {
+          const row = await tx.complaint.findUniqueOrThrow({
+            where: { id: master.id },
+            select: { citizenReportCount: true, priority: true, municipalityId: true, departmentId: true, wardId: true },
+          });
+          const count = row.citizenReportCount + 1;
+          const priority = count >= 5 && row.priority !== 'P1_CRITICAL'
+            ? 'P1_CRITICAL'
+            : count >= 3 && row.priority === 'P3_MEDIUM'
+              ? 'P2_HIGH'
+              : row.priority;
+          await tx.complaint.update({
+            where: { id: master.id },
+            data: { citizenReportCount: { increment: 1 }, priority },
+          });
+          if (stored.length) await tx.complaintMedia.createMany({ data: mediaRows(master.id, p.userId, stored) });
+          await recordEvent(tx, {
+            complaintId: master.id,
+            actorId: p.userId,
+            actorRole: 'CITIZEN',
+            eventType: 'MEDIA_ATTACHED',
+            reason: `Additional citizen report merged into ${master.ticketNumber}${priority !== row.priority ? `; priority raised to ${priority}` : ''}`,
+            changes: {
+              mergedReport: true,
+              citizenReportCount: count,
+              note: input.description,
+              files: stored.map((s) => ({ kind: s.kind, checksum: s.checksumSha256 })),
+              previousPriority: row.priority,
+              priority,
+            },
+          });
+          const staff = await authoritiesFor(tx, {
+            municipalityId: row.municipalityId,
+            departmentId: row.departmentId,
+            wardId: row.wardId,
+          });
+          await notify(tx, staff, {
+            type: 'COMPLAINT_SUBMITTED',
+            title: `Additional report for ${master.ticketNumber}`,
+            body: `Another citizen reported the same ${CATEGORY_LABELS[working.category]} issue nearby.`,
+            complaintId: master.id,
+          });
+          merged.current = { id: master.id, ticketNumber: master.ticketNumber };
+          return;
+        }
+
+        const ticketNumber = await nextTicketNumber(tx, now);
 
         const policy = await activePriorityPolicy(tx, municipality?.id ?? null);
         const assessment = assessPriority(
@@ -372,6 +426,12 @@ export async function createComplaint(
     await deleteStoredFiles(stored);
     throw err;
   }
+  if (merged.current) return {
+    deduplicated: true as const,
+    masterTicketNumber: merged.current.ticketNumber,
+    id: merged.current.id,
+    ticketNumber: merged.current.ticketNumber,
+  };
   return getComplaintDetail(p, complaintId);
 }
 

@@ -58,6 +58,9 @@ export interface Viewer {
 export function toComplaintSummary(c: ListRow, viewer: Viewer) {
   const triage = c.triageResults[0];
   const modelResult = triage?.status === 'SUCCEEDED';
+  const triageMeta = triage?.rawResponse && typeof triage.rawResponse === 'object'
+    ? (triage.rawResponse as Record<string, unknown>)
+    : {};
   const reportPhotos = c.media.filter((m) => m.kind === 'REPORT_PHOTO');
   const photo = reportPhotos[0];
   const after = [...c.media].reverse().find((m) => m.kind === 'AFTER_PHOTO');
@@ -91,6 +94,8 @@ export function toComplaintSummary(c: ListRow, viewer: Viewer) {
     visionConfidence: modelResult ? (triage.imageConfidence ?? null) : null,
     nlpConfidence: modelResult ? (triage.textConfidence ?? null) : null,
     fusionScore: modelResult ? (triage.fusionScore ?? null) : null,
+    textUrgency: modelResult ? safeScore(triageMeta.textUrgency) : null,
+    overallScore: modelResult ? (triage.fusionScore ?? null) : null,
     aiStatus: triage?.status ?? 'PENDING',
     triageReviewState: c.triageReviewState,
     needsReview: c.needsReview,
@@ -106,9 +111,14 @@ export function toComplaintSummary(c: ListRow, viewer: Viewer) {
     closedAt: c.closedAt?.toISOString() ?? null,
     isMine: c.reporterId === viewer.userId,
     isDemoData: c.isDemoData,
+    citizenReportCount: c.citizenReportCount,
     duplicateCount,
     auditLogs: [] as ReturnType<typeof toFrontendAuditLog>[],
   };
+}
+
+function safeScore(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
 export function toComplaintDetail(c: DetailRow, viewer: Viewer) {
