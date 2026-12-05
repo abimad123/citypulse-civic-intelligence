@@ -7,7 +7,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import type { CivicCategory, CivicComplaint, TicketStage } from '../types/civic';
+import type { CivicComplaint, TicketStage } from '../types/civic';
+import { CivicMediaImage } from '../components/common/CivicMediaImage';
 import {
   IndianLocationSelector,
   type IndianLocationValue,
@@ -28,19 +29,6 @@ const LANGUAGE_OPTIONS: LanguageOption[] = [
   'Tamil',
   'Marathi',
 ];
-
-const FALLBACK_THUMBS: Record<CivicCategory, string> = {
-  Pothole:
-    'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=200&q=70',
-  'Garbage Accumulation':
-    'https://images.unsplash.com/photo-1605600659908-0ef719419d41?auto=format&fit=crop&w=200&q=70',
-  'Damaged Streetlight':
-    'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=200&q=70',
-  'Water Leakage':
-    'https://images.unsplash.com/photo-1542013936693-884638332954?auto=format&fit=crop&w=200&q=70',
-  'Drainage Problem':
-    'https://images.unsplash.com/photo-1584467541268-b040f83be3fd?auto=format&fit=crop&w=200&q=70',
-};
 
 const STAGE_BADGES: Record<TicketStage, { label: string; cls: string }> = {
   Submitted: { label: 'Received', cls: 'bg-slate-100 text-[#44546A] border-[#DDE3EA]' },
@@ -125,11 +113,6 @@ export const CitizenProfile: React.FC<CitizenProfileProps> = ({
     );
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
-  };
-
-  const getThumbUrl = (c: CivicComplaint) => {
-    if (c.imageUrl && !c.imageUrl.includes('key=***')) return c.imageUrl;
-    return FALLBACK_THUMBS[c.category] || FALLBACK_THUMBS.Pothole;
   };
 
   return (
@@ -376,8 +359,8 @@ export const CitizenProfile: React.FC<CitizenProfileProps> = ({
                     key={ticket.id}
                     className="py-2.5 first:pt-1 last:pb-0 flex items-center gap-3"
                   >
-                    <img
-                      src={getThumbUrl(ticket)}
+                    <CivicMediaImage
+                      src={ticket.imageUrl}
                       alt={ticket.category}
                       className="w-10 h-10 rounded-lg object-cover border border-[#DDE3EA] bg-[#F5F7FA] shrink-0"
                     />

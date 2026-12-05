@@ -7,12 +7,12 @@ import {
   Wrench,
 } from 'lucide-react';
 import type {
-  CivicCategory,
   CivicComplaint,
   PriorityTier,
   TicketStage,
 } from '../types/civic';
 import { FieldExecutionDrawer } from '../components/worker/FieldExecutionDrawer';
+import { CivicMediaImage } from '../components/common/CivicMediaImage';
 
 export interface FieldWorkerPortalProps {
   complaints: CivicComplaint[];
@@ -51,19 +51,6 @@ const STAGE_STYLES: Record<TicketStage, string> = {
   Closed: 'bg-slate-100 text-[#5B6B7C] border-[#DDE3EA]',
   Rejected: 'bg-red-50 text-[#C23B22] border-red-200',
   Reopened: 'bg-blue-50 text-[#1F4FE0] border-blue-200',
-};
-
-const FALLBACK_THUMBS: Record<CivicCategory, string> = {
-  Pothole:
-    'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=200&q=70',
-  'Garbage Accumulation':
-    'https://images.unsplash.com/photo-1605600659908-0ef719419d41?auto=format&fit=crop&w=200&q=70',
-  'Damaged Streetlight':
-    'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=200&q=70',
-  'Water Leakage':
-    'https://images.unsplash.com/photo-1542013936693-884638332954?auto=format&fit=crop&w=200&q=70',
-  'Drainage Problem':
-    'https://images.unsplash.com/photo-1584467541268-b040f83be3fd?auto=format&fit=crop&w=200&q=70',
 };
 
 export const FieldWorkerPortal: React.FC<FieldWorkerPortalProps> = ({
@@ -160,10 +147,7 @@ const filteredTasks = useMemo(() => {
   });
   }, [complaints, activeTab, isArchiveMode, search]);
 
-const getThumbUrl = (c: CivicComplaint) => {
-  if (c.imageUrl && !c.imageUrl.includes('key=***')) return c.imageUrl;
-  return FALLBACK_THUMBS[c.category] || FALLBACK_THUMBS.Pothole;
-};
+const getThumbUrl = (c: CivicComplaint) => c.imageUrl;
 
 const renderAction = (c: CivicComplaint) => {
   if (c.stage === 'Authority Verified' || c.stage === 'Assigned to Field') {
@@ -403,7 +387,7 @@ return (
                   </td>
                   <td className="py-3.5 px-3.5">
                     <div className="flex items-center gap-3">
-                      <img
+                      <CivicMediaImage
                         src={getThumbUrl(c)}
                         alt={c.category}
                         className="w-12 h-12 rounded-lg object-cover border border-[#DDE3EA] bg-[#F5F7FA] shrink-0"
@@ -494,7 +478,7 @@ return (
               </div>
 
               <div className="flex items-start gap-3">
-                <img
+                <CivicMediaImage
                   src={getThumbUrl(c)}
                   alt={c.category}
                   className="w-12 h-12 rounded-lg object-cover border border-[#DDE3EA] bg-[#F5F7FA] shrink-0"

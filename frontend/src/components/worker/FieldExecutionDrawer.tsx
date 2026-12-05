@@ -11,8 +11,9 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type { AuditLogEntry, CivicCategory, CivicComplaint, PriorityTier } from '../../types/civic';
+import type { AuditLogEntry, CivicComplaint, PriorityTier } from '../../types/civic';
 import { EvidencePhotoGallery } from '../common/EvidencePhotoGallery';
+import { CivicMediaImage } from '../common/CivicMediaImage';
 import { acceptWorkOrder, startWorkOrder, verifyRepair, USE_MOCK_API } from '../../services/api';
 
 export interface FieldExecutionDrawerProps {
@@ -22,19 +23,6 @@ export interface FieldExecutionDrawerProps {
   crewLeadName?: string;
   crewBadgeId?: string;
 }
-
-const FALLBACK_IMAGES: Record<CivicCategory, string> = {
-  Pothole:
-    'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=900&q=80',
-  'Garbage Accumulation':
-    'https://images.unsplash.com/photo-1605600659908-0ef719419d41?auto=format&fit=crop&w=900&q=80',
-  'Damaged Streetlight':
-    'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=900&q=80',
-  'Water Leakage':
-    'https://images.unsplash.com/photo-1542013936693-884638332954?auto=format&fit=crop&w=900&q=80',
-  'Drainage Problem':
-    'https://images.unsplash.com/photo-1584467541268-b040f83be3fd?auto=format&fit=crop&w=900&q=80',
-};
 
 const SAMPLE_AFTER_PHOTO =
   'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=900&q=80';
@@ -71,11 +59,6 @@ export const FieldExecutionDrawer: React.FC<FieldExecutionDrawerProps> = ({
   }, [complaint]);
 
   if (!complaint) return null;
-
-  const beforeUrl =
-    complaint.imageUrl && !complaint.imageUrl.includes('key=***')
-      ? complaint.imageUrl
-      : FALLBACK_IMAGES[complaint.category] || FALLBACK_IMAGES.Pothole;
 
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${complaint.lat},${complaint.lng}`;
   const isReadyToStart =
@@ -216,7 +199,7 @@ export const FieldExecutionDrawer: React.FC<FieldExecutionDrawerProps> = ({
             Step 1 — Site Inspection & Before Photo
           </h3>
           <EvidencePhotoGallery
-            images={complaint.imageUrls?.length ? complaint.imageUrls : [beforeUrl]}
+            images={complaint.imageUrls?.length ? complaint.imageUrls : complaint.imageUrl ? [complaint.imageUrl] : []}
             altPrefix={complaint.category}
           />
           <div data-no-translate="true" className="rounded-xl border border-[#E3E8EE] bg-[#F5F7FA] p-4 text-sm text-[#0F1B2A]">
@@ -260,7 +243,7 @@ export const FieldExecutionDrawer: React.FC<FieldExecutionDrawerProps> = ({
 
             {afterPhotoUrl ? (
               <div className="aspect-[16/10] w-full rounded-xl border border-[#DDE3EA] bg-[#F5F7FA] overflow-hidden">
-                <img
+                <CivicMediaImage
                   src={afterPhotoUrl}
                   alt="After repair proof"
                   className="w-full h-full object-cover"
@@ -283,13 +266,13 @@ export const FieldExecutionDrawer: React.FC<FieldExecutionDrawerProps> = ({
                       className="hidden"
                     />
                   </label>
-                  <button
+                  {USE_MOCK_API && <button
                     type="button"
                     onClick={() => setAfterPhotoUrl(SAMPLE_AFTER_PHOTO)}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDE3EA] bg-white px-4 py-2 text-xs font-semibold text-[#1F4FE0] hover:bg-[#EAF0FF] cursor-pointer"
                   >
                     <span>Use Demo Repair Photo</span>
-                  </button>
+                  </button>}
                 </div>
               </div>
             )}

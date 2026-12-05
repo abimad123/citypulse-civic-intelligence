@@ -29,6 +29,7 @@ import {
   type IndianLocationValue,
 } from '../components/common/IndianLocationSelector';
 import { EvidencePhotoGallery } from '../components/common/EvidencePhotoGallery';
+import { CivicMediaImage } from '../components/common/CivicMediaImage';
 import { createComplaint, USE_MOCK_API, fetchComplaintTimeline } from '../services/api';
 
 export interface CitizenPortalProps {
@@ -186,19 +187,6 @@ const MILESTONES = [
   '3. Crew Fixing',
   '4. Fixed & Verified',
 ];
-
-const FALLBACK_THUMBS: Record<CivicCategory, string> = {
-  Pothole:
-    'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=600&q=80',
-  'Garbage Accumulation':
-    'https://images.unsplash.com/photo-1605600659908-0ef719419d41?auto=format&fit=crop&w=600&q=80',
-  'Damaged Streetlight':
-    'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=600&q=80',
-  'Water Leakage':
-    'https://images.unsplash.com/photo-1542013936693-884638332954?auto=format&fit=crop&w=600&q=80',
-  'Drainage Problem':
-    'https://images.unsplash.com/photo-1584467541268-b040f83be3fd?auto=format&fit=crop&w=600&q=80',
-};
 
 const getPriorityLabel = (priority: PriorityTier) => {
   if (priority === 'P1 Critical') {
@@ -553,13 +541,8 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
       state: location.state || 'Punjab',
       lat: location.lat || 30.9025,
       lng: location.lng || 75.8589,
-      imageUrl:
-        photos[0]?.url ||
-        'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=800&q=80',
-      imageUrls:
-        photos.length > 0
-          ? photos.map((p) => p.url)
-          : ['https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=800&q=80'],
+      imageUrl: photos[0]?.url || '',
+      imageUrls: photos.map((p) => p.url),
       afterImageUrl: '',
       visionConfidence: aiTriage.visionScore,
       nlpConfidence: aiTriage.nlpScore,
@@ -1252,13 +1235,8 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
                 };
                 const stageInfo = STAGE_META[ticket.stage];
                 const priorityInfo = getPriorityLabel(ticket.priority);
-                const photoUrl =
-                  ticket.imageUrl && !ticket.imageUrl.includes('key=***')
-                    ? ticket.imageUrl
-                    : FALLBACK_THUMBS[ticket.category] || FALLBACK_THUMBS.Pothole;
-                const afterUrl =
-                  ticket.afterImageUrl ||
-                  'https://images.unsplash.com/photo-1541888946425-d0fbb1861564?auto=format&fit=crop&w=800&q=80';
+                const photoUrl = ticket.imageUrl;
+                const afterUrl = ticket.afterImageUrl;
                 const showComparison =
                   Boolean(ticket.afterImageUrl) ||
                   ticket.stage === 'Verification Uploaded' ||
@@ -1291,7 +1269,7 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                         <div className="flex items-start gap-3.5 min-w-0">
                           <div className="relative shrink-0">
-                            <img
+                            <CivicMediaImage
                               src={photoUrl}
                               alt={ticket.category}
                               className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg object-cover border border-[#DDE3EA] bg-[#F5F7FA]"
@@ -1447,7 +1425,7 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
                                 <div className="grid grid-cols-2 gap-3">
                                   <div className="space-y-1">
                                     <div className="h-32 rounded-lg border border-[#E3E8EE] overflow-hidden">
-                                      <img
+                                      <CivicMediaImage
                                         src={photoUrl}
                                         alt="Before Repair"
                                         className="w-full h-full object-cover"
@@ -1460,7 +1438,7 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
 
                                   <div className="space-y-1">
                                     <div className="h-32 rounded-lg border border-emerald-200 overflow-hidden">
-                                      <img
+                                      <CivicMediaImage
                                         src={afterUrl}
                                         alt="After Repair"
                                         className="w-full h-full object-cover"

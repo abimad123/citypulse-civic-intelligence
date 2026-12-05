@@ -23,7 +23,6 @@ import {
   YAxis,
 } from 'recharts';
 import type {
-  CivicCategory,
   CivicComplaint,
   Department,
   PriorityTier,
@@ -31,6 +30,7 @@ import type {
 } from '../types/civic';
 import { HitlInspectionDrawer } from '../components/authority/HitlInspectionDrawer';
 import { fetchAuthorityAnalytics, fetchAuthorityWorkers, fetchSlaAnalytics, fetchWardAnalytics, USE_MOCK_API } from '../services/api';
+import { CivicMediaImage } from '../components/common/CivicMediaImage';
 
 export interface AuthorityDashboardProps {
   complaints: CivicComplaint[];
@@ -92,19 +92,6 @@ const FIELD_CREWS = [
     status: 'On Shift',
   },
 ];
-
-const FALLBACK_THUMBS: Record<CivicCategory, string> = {
-  Pothole:
-    'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=200&q=70',
-  'Garbage Accumulation':
-    'https://images.unsplash.com/photo-1605600659908-0ef719419d41?auto=format&fit=crop&w=200&q=70',
-  'Damaged Streetlight':
-    'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=200&q=70',
-  'Water Leakage':
-    'https://images.unsplash.com/photo-1542013936693-884638332954?auto=format&fit=crop&w=200&q=70',
-  'Drainage Problem':
-    'https://images.unsplash.com/photo-1584467541268-b040f83be3fd?auto=format&fit=crop&w=200&q=70',
-};
 
 const PRIORITY_STYLES: Record<PriorityTier, string> = {
   'P1 Critical': 'bg-red-50 text-[#C23B22] border-red-200',
@@ -312,10 +299,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const getThumbUrl = (c: CivicComplaint) => {
-    if (c.imageUrl && !c.imageUrl.includes('key=***')) return c.imageUrl;
-    return FALLBACK_THUMBS[c.category] || FALLBACK_THUMBS.Pothole;
-  };
+  const getThumbUrl = (c: CivicComplaint) => c.imageUrl;
 
   const renderRowAction = (c: CivicComplaint) => {
     const needsReview = c.stage === 'Submitted' || c.stage === 'AI Analyzed';
@@ -638,7 +622,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
                       </td>
                       <td className="py-3.5 px-3.5">
                         <div className="flex items-center gap-3">
-                          <img
+                          <CivicMediaImage
                             src={getThumbUrl(c)}
                             alt={c.category}
                             className="w-12 h-12 rounded-lg object-cover border border-[#DDE3EA] bg-[#F5F7FA] shrink-0"
@@ -740,7 +724,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
                     </span>
                   </div>
                   <div className="flex items-start gap-3">
-                    <img
+                    <CivicMediaImage
                       src={getThumbUrl(c)}
                       alt={c.category}
                       className="w-12 h-12 rounded-lg object-cover border border-[#DDE3EA] bg-[#F5F7FA] shrink-0"

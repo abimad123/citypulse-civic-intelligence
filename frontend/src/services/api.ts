@@ -11,6 +11,7 @@ import { MOCK_COMPLAINTS } from '../data/mockComplaints';
 const flag = import.meta.env.VITE_USE_MOCK_API;
 export const USE_MOCK_API = flag === undefined ? true : flag === 'true';
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:4000/api/v1').replace(/\/$/, '');
+const API_ORIGIN = new URL(API_BASE_URL).origin;
 const AT = 'citypulse_access_token';
 const RT = 'citypulse_refresh_token';
 
@@ -98,6 +99,16 @@ export function saveTokens(t: AuthTokens | null) {
 
 export function getAccessToken() {
   return localStorage.getItem(AT);
+}
+
+export function resolveMediaUrl(url: string): string {
+  const val = url.trim();
+  if (!val) return '';
+  try {
+    return new URL(val, `${API_ORIGIN}/`).toString();
+  } catch {
+    return '';
+  }
 }
 
 async function refreshAccess() {
@@ -303,9 +314,9 @@ function mapComplaint(v: Record<string, unknown>): CivicComplaint {
     ward: String(v.ward ?? ''),
     lat: Number(v.lat ?? v.latitude ?? 0),
     lng: Number(v.lng ?? v.longitude ?? 0),
-    imageUrl: String(v.imageUrl ?? ''),
-    imageUrls: Array.isArray(v.imageUrls) ? v.imageUrls.map(String) : [],
-    afterImageUrl: String(v.afterImageUrl ?? ''),
+    imageUrl: resolveMediaUrl(String(v.imageUrl ?? '')),
+    imageUrls: Array.isArray(v.imageUrls) ? v.imageUrls.map((x) => resolveMediaUrl(String(x))).filter(Boolean) : [],
+    afterImageUrl: resolveMediaUrl(String(v.afterImageUrl ?? '')),
     visionConfidence: safeNum(v.visionConfidence ?? v.aiConfidence),
     nlpConfidence: safeNum(v.nlpConfidence),
     fusionScore: safeNum(v.fusionScore),

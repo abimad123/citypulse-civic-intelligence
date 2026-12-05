@@ -61,19 +61,6 @@ const CREW_OPTIONS = [
   { id: 'CREW-WS-03', label: 'CREW-WS-03 • Water & Drainage' },
 ];
 
-const FALLBACK_IMAGES: Record<CivicCategory, string> = {
-  Pothole:
-    'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=900&q=80',
-  'Garbage Accumulation':
-    'https://images.unsplash.com/photo-1605600659908-0ef719419d41?auto=format&fit=crop&w=900&q=80',
-  'Damaged Streetlight':
-    'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=900&q=80',
-  'Water Leakage':
-    'https://images.unsplash.com/photo-1542013936693-884638332954?auto=format&fit=crop&w=900&q=80',
-  'Drainage Problem':
-    'https://images.unsplash.com/photo-1584467541268-b040f83be3fd?auto=format&fit=crop&w=900&q=80',
-};
-
 const PRIORITY_STYLES: Record<PriorityTier, string> = {
   'P1 Critical': 'bg-red-50 text-[#C23B22] border-red-200',
   'P2 High': 'bg-amber-50 text-amber-800 border-amber-200',
@@ -121,12 +108,6 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
   }, [workers, workerId]);
 
   if (!complaint) return null;
-
-  const fallbackUrl = FALLBACK_IMAGES[complaint.category] || FALLBACK_IMAGES.Pothole;
-  const resolvedPhotoUrl =
-    complaint.imageUrl && !complaint.imageUrl.includes('key=***')
-      ? complaint.imageUrl
-      : fallbackUrl;
 
   const visionPct = complaint.visionConfidence == null ? null : Math.round(complaint.visionConfidence * 100);
   const nlpPct = complaint.nlpConfidence == null ? null : Math.round(complaint.nlpConfidence * 100);
@@ -273,9 +254,7 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
           </div>
 
           <EvidencePhotoGallery
-            images={
-              complaint.imageUrls?.length ? complaint.imageUrls : [resolvedPhotoUrl]
-            }
+            images={complaint.imageUrls?.length ? complaint.imageUrls : complaint.imageUrl ? [complaint.imageUrl] : []}
             altPrefix={complaint.category}
             overlay={visionOverlay}
           />

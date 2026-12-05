@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { CivicMediaImage } from './CivicMediaImage';
 
 export interface EvidencePhotoGalleryProps {
   images: string[];
@@ -7,20 +8,13 @@ export interface EvidencePhotoGalleryProps {
   overlay?: React.ReactNode;
 }
 
-const DEFAULT_PLACEHOLDER =
-  'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=900&q=80';
-
 export const EvidencePhotoGallery: React.FC<EvidencePhotoGalleryProps> = ({
   images,
   altPrefix = 'Evidence photo',
   overlay,
 }) => {
-  const list = useMemo(() => {
-    const cleaned = images.filter(
-      (url) => Boolean(url) && !url.includes('key=***')
-    );
-    return cleaned.length > 0 ? cleaned.slice(0, 5) : [DEFAULT_PLACEHOLDER];
-  }, [images]);
+  const imageKey = images.filter((url) => Boolean(url) && !url.includes('key=***')).slice(0, 5).join('\u0000');
+  const list = useMemo(() => imageKey ? imageKey.split('\u0000') : [], [imageKey]);
 
   const [activeIdx, setActiveIdx] = useState(0);
   const [failedUrls, setFailedUrls] = useState<Record<number, boolean>>({});
@@ -28,10 +22,10 @@ export const EvidencePhotoGallery: React.FC<EvidencePhotoGalleryProps> = ({
   useEffect(() => {
     setActiveIdx(0);
     setFailedUrls({});
-  }, [list]);
+  }, [imageKey]);
 
   const safeIdx = activeIdx < list.length ? activeIdx : 0;
-  const activeSrc = failedUrls[safeIdx] ? DEFAULT_PLACEHOLDER : list[safeIdx];
+  const activeSrc = failedUrls[safeIdx] ? '' : list[safeIdx];
 
   const handlePrev = () => {
     setActiveIdx((prev) => (prev - 1 + list.length) % list.length);
@@ -44,7 +38,7 @@ export const EvidencePhotoGallery: React.FC<EvidencePhotoGalleryProps> = ({
   return (
     <div>
       <div className="relative aspect-[16/10] w-full rounded-xl border border-[#DDE3EA] bg-[#F5F7FA] overflow-hidden">
-        <img
+        <CivicMediaImage
           key={`${safeIdx}-${activeSrc}`}
           src={activeSrc}
           alt={`${altPrefix} ${safeIdx + 1}`}
@@ -85,7 +79,7 @@ export const EvidencePhotoGallery: React.FC<EvidencePhotoGalleryProps> = ({
         <div className="grid grid-cols-5 gap-2 mt-2.5">
           {list.map((url, idx) => {
             const isSelected = idx === safeIdx;
-            const thumbSrc = failedUrls[idx] ? DEFAULT_PLACEHOLDER : url;
+            const thumbSrc = failedUrls[idx] ? '' : url;
             return (
               <button
                 key={`${url}-${idx}`}
@@ -97,7 +91,7 @@ export const EvidencePhotoGallery: React.FC<EvidencePhotoGalleryProps> = ({
                     : 'border-[#DDE3EA] opacity-80 hover:opacity-100'
                 }`}
               >
-                <img
+                <CivicMediaImage
                   src={thumbSrc}
                   alt={`${altPrefix} thumbnail ${idx + 1}`}
                   onError={() => setFailedUrls((prev) => ({ ...prev, [idx]: true }))}

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { CivicCategory, CivicComplaint, Department } from '../types/civic';
 import { fetchGeoComplaints, fetchHotspots, fetchWardAnalytics, USE_MOCK_API } from '../services/api';
+import { CivicMediaImage } from '../components/common/CivicMediaImage';
 
 export interface GisHotspotMapProps {
   complaints: CivicComplaint[];
@@ -40,19 +41,6 @@ const CATEGORY_PILLS: { id: 'ALL' | CivicCategory; label: string }[] = [
   { id: 'Water Leakage', label: 'Water Leak' },
   { id: 'Drainage Problem', label: 'Drainage' },
 ];
-
-const FALLBACK_THUMBS: Record<CivicCategory, string> = {
-  Pothole:
-    'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=300&q=75',
-  'Garbage Accumulation':
-    'https://images.unsplash.com/photo-1605600659908-0ef719419d41?auto=format&fit=crop&w=300&q=75',
-  'Damaged Streetlight':
-    'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=300&q=75',
-  'Water Leakage':
-    'https://images.unsplash.com/photo-1542013936693-884638332954?auto=format&fit=crop&w=300&q=75',
-  'Drainage Problem':
-    'https://images.unsplash.com/photo-1584467541268-b040f83be3fd?auto=format&fit=crop&w=300&q=75',
-};
 
 const WARD_BIAS_FACTOR: Record<string, { populationK: number; underReportMultiplier: number; forecastFault: string }> = {
   'Gill Road': { populationK: 84, underReportMultiplier: 1.45, forecastFault: 'Road Pothole' },
@@ -298,10 +286,7 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
     return '#1F4FE0';
   };
 
-  const getThumbUrl = (c: CivicComplaint) => {
-    if (c.imageUrl && !c.imageUrl.includes('key=***')) return c.imageUrl;
-    return FALLBACK_THUMBS[c.category] || FALLBACK_THUMBS.Pothole;
-  };
+  const getThumbUrl = (c: CivicComplaint) => c.imageUrl;
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 sm:px-6 space-y-5 antialiased">
@@ -524,7 +509,7 @@ export const GisHotspotMap: React.FC<GisHotspotMapProps> = ({
                   </div>
 
                   <div className="flex items-start gap-3">
-                    <img
+                    <CivicMediaImage
                       src={getThumbUrl(selectedTicket)}
                       alt={selectedTicket.category}
                       className="w-16 h-16 rounded-lg object-cover border border-[#DDE3EA] bg-[#F5F7FA] shrink-0"
