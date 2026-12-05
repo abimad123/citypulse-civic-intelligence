@@ -169,6 +169,20 @@ export async function apiRegister(name: string, email: string, password: string,
   return data.user;
 }
 
+export async function apiForgotPassword(email: string) {
+  return request<{ message: string }>('/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  }, false);
+}
+
+export async function apiResetPassword(email: string, otp: string, newPassword: string) {
+  return request<{ message: string }>('/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ email, otp, newPassword }),
+  }, false);
+}
+
 export async function apiMe() {
   return request<ApiUser>('/auth/me');
 }

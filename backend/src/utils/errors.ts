@@ -10,8 +10,10 @@ export type ErrorCode =
   | 'PAYLOAD_TOO_LARGE'
   | 'UNSUPPORTED_MEDIA_TYPE'
   | 'RATE_LIMITED'
-  | 'SERVICE_UNAVAILABLE'
-  | 'INTERNAL_ERROR';
+  | 'INVALID_OR_EXPIRED_OTP'
+  | 'OTP_MAX_ATTEMPTS'
+  | 'INTERNAL_ERROR'
+  | 'SERVICE_UNAVAILABLE';
 
 export class AppError extends Error {
   constructor(

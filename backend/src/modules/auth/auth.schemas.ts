@@ -32,3 +32,13 @@ export const refreshSchema = z.object({ refreshToken: z.string().min(20).max(512
 export const logoutSchema = z
   .object({ refreshToken: z.string().min(20).max(512).optional(), allSessions: z.boolean().optional() })
   .strict();
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().email().max(254),
+}).strict();
+
+export const resetPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().email().max(254),
+  otp: z.string().regex(/^\d{6}$/, 'OTP must be 6 digits'),
+  newPassword: passwordSchema,
+}).strict();

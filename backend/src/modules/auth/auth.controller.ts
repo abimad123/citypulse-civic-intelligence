@@ -3,7 +3,7 @@ import { parse } from '../../middlewares/validate.js';
 import { principal } from '../../middlewares/auth.js';
 import { created, ok } from '../../utils/http.js';
 import * as auth from './auth.service.js';
-import { loginSchema, logoutSchema, refreshSchema, registerSchema } from './auth.schemas.js';
+import { forgotPasswordSchema, loginSchema, logoutSchema, refreshSchema, registerSchema, resetPasswordSchema } from './auth.schemas.js';
 import { getMe } from '../users/user.service.js';
 
 const client = (req: Request) => ({ userAgent: req.get('user-agent'), ipAddress: req.ip });
@@ -16,6 +16,18 @@ export async function register(req: Request, res: Response) {
 export async function login(req: Request, res: Response) {
   const input = parse(loginSchema, req.body);
   ok(res, await auth.login(input.email, input.password, client(req)));
+}
+
+export async function forgotPassword(req: Request, res: Response) {
+  const input = parse(forgotPasswordSchema, req.body);
+  await auth.requestPasswordReset(input.email);
+  ok(res, { message: 'If an account exists for that email, a 6-digit verification code has been sent.' });
+}
+
+export async function resetPassword(req: Request, res: Response) {
+  const input = parse(resetPasswordSchema, req.body);
+  await auth.resetPassword(input.email, input.otp, input.newPassword);
+  ok(res, { message: 'Password reset successfully.' });
 }
 
 export async function refresh(req: Request, res: Response) {

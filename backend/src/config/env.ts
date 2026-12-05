@@ -37,6 +37,10 @@ const EnvSchema = z.object({
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
 
+  EMAIL_PROVIDER: z.enum(['console', 'resend']).default('console'),
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().default('CityPulse <onboarding@resend.dev>'),
+
   STORAGE_PROVIDER: z.enum(['local', 'supabase']).default('local'),
   LOCAL_UPLOAD_DIR: z.string().default('./uploads'),
   SUPABASE_URL: optionalUrl,
@@ -83,6 +87,9 @@ function loadEnv(): Env {
   }
   if (env.STORAGE_PROVIDER === 'supabase' && (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY)) {
     throw new Error('Invalid environment configuration: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required when STORAGE_PROVIDER=supabase');
+  }
+  if (env.EMAIL_PROVIDER === 'resend' && !env.RESEND_API_KEY) {
+    throw new Error('Invalid environment configuration: RESEND_API_KEY is required when EMAIL_PROVIDER=resend');
   }
   if (env.NODE_ENV === 'production' && env.CORS_ORIGIN.includes('*')) {
     throw new Error('Invalid environment configuration: wildcard CORS_ORIGIN is not allowed in production');

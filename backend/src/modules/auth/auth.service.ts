@@ -6,6 +6,9 @@ import { AppError, conflict, unauthenticated } from '../../utils/errors.js';
 import { burnPasswordCheck, hashPassword, verifyPassword } from './password.js';
 import { hashRefreshToken, newRefreshToken, signAccessToken } from './tokens.js';
 import { toAuthUser, userWithProfile } from '../users/user.mapper.js';
+import { sendPasswordResetEmail } from '../../integrations/email/email.service.js';
+import { logger } from '../../utils/logger.js';
+import { hasOtpAttemptsRemaining, hashOtp, isOtpExpired, verifyOtp } from './password-reset-otp.js';
 
 export interface ClientInfo {
   userAgent?: string | undefined;
@@ -107,6 +110,59 @@ export async function login(email: string, password: string, client: ClientInfo)
   await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   const { tokens } = await issueSession(user, client);
   return { user: toAuthUser(user), tokens };
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  const user = await prisma.user.findUnique({ where: { email }, select: { id: true, status: true } });
+  if (!user || user.status !== 'ACTIVE') return;
+
+  await prisma.passwordResetOtp.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } });
+  const code = String(randomInt(100_000, 999_999));
+  const otp = await prisma.passwordResetOtp.create({
+    data: { userId: user.id, codeHash: hashOtp(code), expiresAt: new Date(Date.now() + 10 * 60_000) },
+  });
+  try {
+    await sendPasswordResetEmail({ to: email, code, expiresInMinutes: 10 });
+  } catch (err) {
+    await prisma.passwordResetOtp.update({ where: { id: otp.id }, data: { usedAt: new Date() } });
+    logger.error({ err }, 'Could not deliver password reset email');
+  }
+}
+
+export async function resetPassword(email: string, code: string, newPassword: string): Promise<void> {
+  const user = await prisma.user.findUnique({ where: { email }, select: { id: true, status: true } });
+  const otp = user?.status === 'ACTIVE'
+    ? await prisma.passwordResetOtp.findFirst({
+        where: { userId: user.id, usedAt: null, expiresAt: { gt: new Date() } },
+        orderBy: { createdAt: 'desc' },
+      })
+    : null;
+  if (!user || !otp || isOtpExpired(otp.expiresAt)) {
+    throw new AppError(400, 'INVALID_OR_EXPIRED_OTP', 'Invalid or expired verification code');
+  }
+  if (!hasOtpAttemptsRemaining(otp.attempts)) {
+    await prisma.passwordResetOtp.updateMany({ where: { id: otp.id, usedAt: null }, data: { usedAt: new Date() } });
+    throw new AppError(429, 'OTP_MAX_ATTEMPTS', 'Too many incorrect verification codes; request a new code');
+  }
+  if (!verifyOtp(code, otp.codeHash)) {
+    await prisma.passwordResetOtp.updateMany({ where: { id: otp.id, usedAt: null }, data: { attempts: { increment: 1 } } });
+    throw new AppError(400, 'INVALID_OR_EXPIRED_OTP', 'Invalid or expired verification code');
+  }
+
+  const passwordHash = await hashPassword(newPassword);
+  const now = new Date();
+  await prisma.$transaction(async (tx) => {
+    const claimed = await tx.passwordResetOtp.updateMany({
+      where: { id: otp.id, userId: user.id, usedAt: null, expiresAt: { gt: now }, attempts: { lt: 5 } },
+      data: { usedAt: now },
+    });
+    if (claimed.count !== 1) throw new AppError(400, 'INVALID_OR_EXPIRED_OTP', 'Invalid or expired verification code');
+    await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+    await tx.refreshSession.updateMany({
+      where: { userId: user.id, revokedAt: null },
+      data: { revokedAt: now, revokeReason: 'PASSWORD_RESET' },
+    });
+  });
 }
 
 /**

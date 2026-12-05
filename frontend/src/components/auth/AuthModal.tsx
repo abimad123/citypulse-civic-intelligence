@@ -11,7 +11,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { DEMO_ACCOUNTS, useAuth } from '../../context/AuthContext';
-import { USE_MOCK_API } from '../../services/api';
+import { apiForgotPassword, apiResetPassword, USE_MOCK_API } from '../../services/api';
 import type { UserRole } from '../../types/auth';
 
 interface AuthModalProps {
@@ -30,6 +30,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const { login, loginAsDemo, registerCitizen } = useAuth();
   const [tab, setTab] = useState<'signin' | 'signup'>('signin');
   const [isBusy, setIsBusy] = useState(false);
+  const [resetStep, setResetStep] = useState<'request' | 'verify' | null>(null);
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetOtp, setResetOtp] = useState('');
+  const [resetPassword, setResetPassword] = useState('');
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [resetError, setResetError] = useState('');
+  const [resetMessage, setResetMessage] = useState('');
+  const [authSuccessMessage, setAuthSuccessMessage] = useState('');
 
   // Sign In Form State & Errors
   const [signInEmail, setSignInEmail] = useState('');
@@ -133,6 +141,67 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       if (onSuccess) onSuccess();
     } catch (err) {
       setSignUpErrors({ email: err instanceof Error ? err.message : 'Registration failed. Please try again.' });
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validateEmail(resetEmail.trim())) {
+      setResetError('Please enter a valid email address.');
+      return;
+    }
+    setResetError('');
+    setIsBusy(true);
+    try {
+      const email = resetEmail.trim().toLowerCase();
+      await apiForgotPassword(email);
+      setResetEmail(email);
+      setResetMessage('If an account exists for that email, a 6-digit verification code has been sent.');
+      setResetStep('verify');
+    } catch (err) {
+      setResetError(err instanceof Error ? err.message : 'Could not send the code. Please try again.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    setResetError('');
+    setIsBusy(true);
+    try {
+      await apiForgotPassword(resetEmail);
+      setResetMessage('If an account exists for that email, a new 6-digit verification code has been sent.');
+    } catch (err) {
+      setResetError(err instanceof Error ? err.message : 'Could not resend the code. Please try again.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(resetOtp)) {
+      setResetError('Enter the 6-digit verification code.');
+      return;
+    }
+    if (resetPassword.length < 8 || !/[A-Za-z]/.test(resetPassword) || !/[0-9]/.test(resetPassword)) {
+      setResetError('Use at least 8 characters with a letter and a number.');
+      return;
+    }
+    setResetError('');
+    setIsBusy(true);
+    try {
+      await apiResetPassword(resetEmail, resetOtp, resetPassword);
+      setSignInEmail(resetEmail);
+      setSignInPassword('');
+      setResetStep(null);
+      setResetOtp('');
+      setResetPassword('');
+      setAuthSuccessMessage('Password reset successfully. Sign in with your new password.');
+    } catch (err) {
+      setResetError(err instanceof Error ? err.message : 'Could not reset password. Check the code and try again.');
     } finally {
       setIsBusy(false);
     }
@@ -277,9 +346,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {/* Header with Title and Close Button */}
               <div className="flex items-start justify-between pb-4">
                 <div>
-                  <h2 className="text-lg font-bold text-[#0F1B2A]">Welcome to CityPulse</h2>
+                  <h2 className="text-lg font-bold text-[#0F1B2A]">{resetStep ? 'Reset your password' : 'Welcome to CityPulse'}</h2>
                   <p className="text-xs text-[#5B6B7C] mt-0.5">
-                    {tab === 'signin'
+                    {resetStep ? 'Verify your email to choose a new password' : tab === 'signin'
                       ? 'Sign in to access your municipal workspace'
                       : 'Create your citizen account in seconds'}
                   </p>
@@ -295,7 +364,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
 
               {/* Target Portal Banner if directed */}
-              {requirement && (
+              {!resetStep && requirement && (
                 <div className="mb-4 rounded-lg border border-[#E3E8EE] bg-[#F5F7FA] p-3 text-xs text-[#44546A]">
                   <p className="font-semibold text-[#0F1B2A]">
                     {requirement.role} Access Required
@@ -305,7 +374,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               )}
 
               {/* Mobile Quick Evaluator Buttons (< md only) */}
-              <div className="block md:hidden mb-4 p-3 rounded-xl border border-[#E3E8EE] bg-[#F5F7FA] space-y-2">
+              {!resetStep && <div className="block md:hidden mb-4 p-3 rounded-xl border border-[#E3E8EE] bg-[#F5F7FA] space-y-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B6B7C] block">
                   {USE_MOCK_API ? 'Quick Demo Access (1-Click)' : 'Fill a seeded demo email'}
                 </span>
@@ -332,10 +401,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     Crew
                   </button>
                 </div>
-              </div>
+              </div>}
 
               {/* Framer Motion Sliding Mode Switcher */}
-              <div className="relative flex rounded-lg border border-[#E3E8EE] bg-[#F5F7FA] p-1 mb-5">
+              {!resetStep && <div className="relative flex rounded-lg border border-[#E3E8EE] bg-[#F5F7FA] p-1 mb-5">
                 <button
                   type="button"
                   onClick={() => {
@@ -375,11 +444,48 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   )}
                   <span className="relative z-10">New Citizen</span>
                 </button>
-              </div>
+              </div>}
+
+              {authSuccessMessage && !resetStep && (
+                <p role="status" className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{authSuccessMessage}</p>
+              )}
 
               {/* Form Panels with AnimatePresence */}
               <AnimatePresence mode="wait">
-                {tab === 'signin' ? (
+                {resetStep === 'request' ? (
+                  <motion.form key="forgot-form" noValidate onSubmit={handleForgotPassword} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }} className="space-y-4">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#0F1B2A]">Email Address</label>
+                      <input type="email" value={resetEmail} onChange={(e) => setResetEmail(e.target.value)} autoComplete="email" className="w-full rounded-lg border border-[#CBD3DD] px-3 py-2 text-sm text-[#0F1B2A] focus:border-[#1F4FE0] focus:outline-none focus:ring-1 focus:ring-[#1F4FE0]" placeholder="name@example.com" />
+                    </div>
+                    {resetError && <p role="alert" className="text-xs text-[#C23B22]">{resetError}</p>}
+                    <button type="submit" disabled={isBusy} className="w-full rounded-lg bg-[#1F4FE0] py-2.5 text-sm font-semibold text-white hover:bg-[#1840B8] disabled:opacity-60">{isBusy ? 'Sending…' : 'Send 6-digit OTP'}</button>
+                    <button type="button" onClick={() => { setResetStep(null); setResetError(''); }} className="w-full text-xs font-semibold text-[#1F4FE0] hover:underline">Back to Sign in</button>
+                  </motion.form>
+                ) : resetStep === 'verify' ? (
+                  <motion.form key="reset-form" noValidate onSubmit={handleResetPassword} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }} className="space-y-4">
+                    <p className="text-xs text-[#5B6B7C]">Enter the 6-digit code sent to <strong className="text-[#0F1B2A]">{resetEmail}</strong>.</p>
+                    {resetMessage && <p role="status" className="text-xs text-emerald-700">{resetMessage}</p>}
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#0F1B2A]">6-digit OTP</label>
+                      <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={resetOtp} onChange={(e) => setResetOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} className="cp-mono w-full rounded-lg border border-[#CBD3DD] px-3 py-2 text-sm tracking-[0.3em] text-[#0F1B2A] focus:border-[#1F4FE0] focus:outline-none focus:ring-1 focus:ring-[#1F4FE0]" placeholder="000000" />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#0F1B2A]">New Password</label>
+                      <div className="relative">
+                        <input type={showResetPassword ? 'text' : 'password'} autoComplete="new-password" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} className="w-full rounded-lg border border-[#CBD3DD] px-3 py-2 pr-10 text-sm text-[#0F1B2A] focus:border-[#1F4FE0] focus:outline-none focus:ring-1 focus:ring-[#1F4FE0]" placeholder="At least 8 characters" />
+                        <button type="button" onClick={() => setShowResetPassword((v) => !v)} aria-label={showResetPassword ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7A8999]">{showResetPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
+                      </div>
+                      <p className="mt-1 text-[10px] text-[#7A8999]">Use at least 8 characters, including a letter and a number.</p>
+                    </div>
+                    {resetError && <p role="alert" className="text-xs text-[#C23B22]">{resetError}</p>}
+                    <button type="submit" disabled={isBusy} className="w-full rounded-lg bg-[#1F4FE0] py-2.5 text-sm font-semibold text-white hover:bg-[#1840B8] disabled:opacity-60">{isBusy ? 'Resetting…' : 'Reset Password'}</button>
+                    <div className="flex items-center justify-between text-xs">
+                      <button type="button" onClick={handleResendCode} disabled={isBusy} className="font-semibold text-[#1F4FE0] hover:underline disabled:opacity-60">Resend code</button>
+                      <button type="button" onClick={() => { setResetStep('request'); setResetError(''); }} className="text-[#5B6B7C] hover:text-[#0F1B2A]">Change email</button>
+                    </div>
+                  </motion.form>
+                ) : tab === 'signin' ? (
                   <motion.form
                     key="signin-form"
                     noValidate
@@ -415,6 +521,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <label className="block text-xs font-semibold text-[#0F1B2A]">Password</label>
+                        <button type="button" onClick={() => { setResetEmail(signInEmail); setResetStep('request'); setResetError(''); setResetMessage(''); setAuthSuccessMessage(''); }} className="text-[11px] font-semibold text-[#1F4FE0] hover:underline">Forgot password?</button>
                       </div>
                       <div className="relative">
                         <input
