@@ -20,6 +20,7 @@ const EnvSchema = z.object({
   BODY_LIMIT: z.string().default('100kb'),
 
   DATABASE_URL: z.string().min(1),
+  DIRECT_DATABASE_URL: optionalUrl,
   CORS_ORIGIN: z
     .string()
     .default('http://localhost:5173,http://localhost:5174,http://localhost:8080,http://127.0.0.1:5173,http://127.0.0.1:5174,http://127.0.0.1:8080')
@@ -36,8 +37,11 @@ const EnvSchema = z.object({
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
 
-  STORAGE_PROVIDER: z.enum(['local']).default('local'),
+  STORAGE_PROVIDER: z.enum(['local', 'supabase']).default('local'),
   LOCAL_UPLOAD_DIR: z.string().default('./uploads'),
+  SUPABASE_URL: optionalUrl,
+  SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+  SUPABASE_STORAGE_BUCKET: z.string().default('citypulse-evidence'),
   MEDIA_URL_SECRET: secret,
   MEDIA_URL_TTL_SECONDS: z.coerce.number().int().min(30).max(86_400).default(900),
   MAX_IMAGE_BYTES: z.coerce
@@ -76,6 +80,9 @@ function loadEnv(): Env {
   const env = parsed.data;
   if (env.AI_PROVIDER === 'http' && !env.AI_SERVICE_URL) {
     throw new Error('Invalid environment configuration: AI_SERVICE_URL is required when AI_PROVIDER=http');
+  }
+  if (env.STORAGE_PROVIDER === 'supabase' && (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY)) {
+    throw new Error('Invalid environment configuration: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required when STORAGE_PROVIDER=supabase');
   }
   if (env.NODE_ENV === 'production' && env.CORS_ORIGIN.includes('*')) {
     throw new Error('Invalid environment configuration: wildcard CORS_ORIGIN is not allowed in production');
