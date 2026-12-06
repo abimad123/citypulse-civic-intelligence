@@ -40,6 +40,7 @@ const EnvSchema = z.object({
   EMAIL_PROVIDER: z.enum(['console', 'resend']).default('console'),
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default('CityPulse <onboarding@resend.dev>'),
+  CONTACT_EMAIL: z.string().trim().optional().transform((v) => (v ? v : undefined)).pipe(z.string().email().optional()),
 
   STORAGE_PROVIDER: z.enum(['local', 'supabase']).default('local'),
   LOCAL_UPLOAD_DIR: z.string().default('./uploads'),

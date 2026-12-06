@@ -35,7 +35,6 @@ export const INDIAN_LANGUAGES: LanguageOption[] = [
 
 export const BHASHINI_PLUGIN_URL = 'https://translation-plugin.bhashini.co.in/v2/website_translation_utility.js';
 
-type Size = 'small' | 'normal' | 'large';
 type Words = Record<string, string>;
 
 const words: Record<string, Words> = {
@@ -204,15 +203,15 @@ const words: Record<string, Words> = {
 };
 
 const statusWords: Record<string, Words> = {
-  hi: { 'AI Triaged': words.hi['AI Analyzed'], Assigned: words.hi['Assigned to Field'], 'Decrease text size': 'पाठ छोटा करें', 'Reset text size': 'पाठ का आकार रीसेट करें', 'Increase text size': 'पाठ बड़ा करें', 'Toggle high contrast': 'उच्च कंट्रास्ट बदलें' },
-  pa: { 'AI Triaged': words.pa['AI Analyzed'], Assigned: words.pa['Assigned to Field'], 'Decrease text size': 'ਲਿਖਤ ਛੋਟੀ ਕਰੋ', 'Reset text size': 'ਲਿਖਤ ਦਾ ਆਕਾਰ ਮੁੜ ਸੈੱਟ ਕਰੋ', 'Increase text size': 'ਲਿਖਤ ਵੱਡੀ ਕਰੋ', 'Toggle high contrast': 'ਉੱਚਾ ਕਨਟਰਾਸਟ ਬਦਲੋ' },
-  ml: { 'AI Triaged': words.ml['AI Analyzed'], Assigned: words.ml['Assigned to Field'], 'Decrease text size': 'അക്ഷര വലുപ്പം കുറയ്ക്കുക', 'Reset text size': 'അക്ഷര വലുപ്പം പുനഃക്രമീകരിക്കുക', 'Increase text size': 'അക്ഷര വലുപ്പം കൂട്ടുക', 'Toggle high contrast': 'ഉയർന്ന കോൺട്രാസ്റ്റ് മാറ്റുക' },
-  ta: { 'AI Triaged': words.ta['AI Analyzed'], Assigned: words.ta['Assigned to Field'], 'Decrease text size': 'எழுத்து அளவைக் குறை', 'Reset text size': 'எழுத்து அளவை மீட்டமை', 'Increase text size': 'எழுத்து அளவை அதிகரி', 'Toggle high contrast': 'உயர் மாறுபாட்டை மாற்று' },
-  te: { 'AI Triaged': words.te['AI Analyzed'], Assigned: words.te['Assigned to Field'], 'Decrease text size': 'అక్షర పరిమాణం తగ్గించు', 'Reset text size': 'అక్షర పరిమాణాన్ని రీసెట్ చేయి', 'Increase text size': 'అక్షర పరిమాణం పెంచు', 'Toggle high contrast': 'అధిక కాంట్రాస్ట్ మార్చు' },
-  bn: { 'AI Triaged': words.bn['AI Analyzed'], Assigned: words.bn['Assigned to Field'], 'Decrease text size': 'লেখার আকার কমান', 'Reset text size': 'লেখার আকার পুনরায় সেট করুন', 'Increase text size': 'লেখার আকার বাড়ান', 'Toggle high contrast': 'উচ্চ কনট্রাস্ট পরিবর্তন করুন' },
-  mr: { 'AI Triaged': words.mr['AI Analyzed'], Assigned: words.mr['Assigned to Field'], 'Decrease text size': 'मजकूराचा आकार कमी करा', 'Reset text size': 'मजकूराचा आकार रीसेट करा', 'Increase text size': 'मजकूराचा आकार वाढवा', 'Toggle high contrast': 'उच्च कॉन्ट्रास्ट बदला' },
-  gu: { 'AI Triaged': words.gu['AI Analyzed'], Assigned: words.gu['Assigned to Field'], 'Decrease text size': 'લખાણનું કદ ઘટાડો', 'Reset text size': 'લખાણનું કદ ફરી સેટ કરો', 'Increase text size': 'લખાણનું કદ વધારો', 'Toggle high contrast': 'હાઈ કોન્ટ્રાસ્ટ બદલો' },
-  kn: { 'AI Triaged': words.kn['AI Analyzed'], Assigned: words.kn['Assigned to Field'], 'Decrease text size': 'ಪಠ್ಯದ ಗಾತ್ರ ಕಡಿಮೆಮಾಡಿ', 'Reset text size': 'ಪಠ್ಯದ ಗಾತ್ರ ಮರುಹೊಂದಿಸಿ', 'Increase text size': 'ಪಠ್ಯದ ಗಾತ್ರ ಹೆಚ್ಚಿಸಿ', 'Toggle high contrast': 'ಹೆಚ್ಚಿನ ಕಾಂಟ್ರಾಸ್ಟ್ ಬದಲಿಸಿ' },
+  hi: { 'AI Triaged': words.hi['AI Analyzed'], Assigned: words.hi['Assigned to Field'] },
+  pa: { 'AI Triaged': words.pa['AI Analyzed'], Assigned: words.pa['Assigned to Field'] },
+  ml: { 'AI Triaged': words.ml['AI Analyzed'], Assigned: words.ml['Assigned to Field'] },
+  ta: { 'AI Triaged': words.ta['AI Analyzed'], Assigned: words.ta['Assigned to Field'] },
+  te: { 'AI Triaged': words.te['AI Analyzed'], Assigned: words.te['Assigned to Field'] },
+  bn: { 'AI Triaged': words.bn['AI Analyzed'], Assigned: words.bn['Assigned to Field'] },
+  mr: { 'AI Triaged': words.mr['AI Analyzed'], Assigned: words.mr['Assigned to Field'] },
+  gu: { 'AI Triaged': words.gu['AI Analyzed'], Assigned: words.gu['Assigned to Field'] },
+  kn: { 'AI Triaged': words.kn['AI Analyzed'], Assigned: words.kn['Assigned to Field'] },
 };
 
 Object.entries(statusWords).forEach(([code, val]) => Object.assign(words[code], val));
@@ -221,15 +220,10 @@ interface Ctx {
   code: string;
   lang: LanguageOption;
   setCode: (code: string) => void;
-  size: Size;
-  setSize: (size: Size) => void;
-  contrast: boolean;
-  setContrast: (on: boolean) => void;
   isTranslating: boolean;
 }
 
 const LanguageCtx = createContext<Ctx | null>(null);
-const sizeMap: Record<Size, string> = { small: '93.75%', normal: '100%', large: '106.25%' };
 const store = (key: string, val: string) => { try { localStorage.setItem(key, val); } catch { } };
 const read = (key: string, val: string) => { try { return localStorage.getItem(key) || val; } catch { return val; } };
 const origMap = new WeakMap<Text, string>();
@@ -264,11 +258,6 @@ const protectedText = (val: string) =>
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [code, setCode] = useState(() => INDIAN_LANGUAGES.some((x) => x.code === read('citypulse-language', 'en')) ? read('citypulse-language', 'en') : 'en');
-  const [size, setSize] = useState<Size>(() => {
-    const val = read('citypulse-font-size', 'normal');
-    return val === 'small' || val === 'large' ? val : 'normal';
-  });
-  const [contrast, setContrast] = useState(() => read('citypulse-high-contrast', 'false') === 'true');
   const [isTranslating, setIsTranslating] = useState(false);
   const lang = INDIAN_LANGUAGES.find((x) => x.code === code) || INDIAN_LANGUAGES[0];
 
@@ -277,16 +266,6 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     document.documentElement.dir = lang.dir;
     store('citypulse-language', lang.code);
   }, [lang]);
-
-  useEffect(() => {
-    document.documentElement.style.fontSize = sizeMap[size];
-    store('citypulse-font-size', size);
-  }, [size]);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('a11y-high-contrast', contrast);
-    store('citypulse-high-contrast', String(contrast));
-  }, [contrast]);
 
   useEffect(() => {
     const body = document.body;
@@ -515,7 +494,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
   }, [code]);
 
-  const val = useMemo(() => ({ code, lang, setCode, size, setSize, contrast, setContrast, isTranslating }), [code, lang, size, contrast, isTranslating]);
+  const val = useMemo(() => ({ code, lang, setCode, isTranslating }), [code, lang, isTranslating]);
   return <LanguageCtx.Provider value={val}>{children}<LanguageNotice /></LanguageCtx.Provider>;
 };
 

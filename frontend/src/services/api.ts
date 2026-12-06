@@ -475,3 +475,11 @@ export async function dispatchFieldCrew(payload: DispatchCrewPayload, complaint:
   });
   return mapComplaint(take(data) as Record<string, unknown>);
 }
+
+export interface ContactInquiry {
+  name: string; email: string; topic: 'portal-account' | 'sla-escalation' | 'privacy-request' | 'municipal-onboarding'; ticketId?: string; message: string;
+}
+
+export async function apiContactInquiry(input: ContactInquiry) {
+  return request<{ message: string }>('/contact', { method: 'POST', body: JSON.stringify(input) }, false);
+}

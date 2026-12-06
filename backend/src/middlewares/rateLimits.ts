@@ -35,3 +35,11 @@ export const otpVerifyLimiter = rateLimit({
   legacyHeaders: false,
   message: message('Too many verification attempts, try again later'),
 });
+
+export const contactLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: isTest ? 10_000 : 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: message('Too many contact requests, try again later'),
+});

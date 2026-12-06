@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Contrast, Languages, Loader2 } from 'lucide-react';
+import { Check, Languages, Loader2 } from 'lucide-react';
 import { BHASHINI_PLUGIN_URL, INDIAN_LANGUAGES, useLanguage } from '../../context/LanguageContext';
 import './BhashiniLanguageMenu.css';
 
@@ -80,26 +80,6 @@ export const BhashiniLanguageMenu: React.FC = () => {
           </div>
         </div>
       )}
-    </div>
-  );
-};
-
-export const AccessibilityToolbar: React.FC = () => {
-  const { size, setSize, contrast, setContrast } = useLanguage();
-  return (
-    <div className="a11y-toolbar" role="group" aria-label="Accessibility controls">
-      <button type="button" aria-label="Decrease text size" aria-pressed={size === 'small'} onClick={() => setSize('small')}>A−</button>
-      <button type="button" aria-label="Reset text size" aria-pressed={size === 'normal'} onClick={() => setSize('normal')}>A</button>
-      <button type="button" aria-label="Increase text size" aria-pressed={size === 'large'} onClick={() => setSize('large')}>A+</button>
-      <button
-        type="button"
-        className="a11y-contrast"
-        aria-label="Toggle high contrast"
-        aria-pressed={contrast}
-        onClick={() => setContrast(!contrast)}
-      >
-        <Contrast aria-hidden="true" />
-      </button>
     </div>
   );
 };

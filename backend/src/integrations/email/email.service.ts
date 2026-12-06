@@ -1,5 +1,6 @@
 import { env } from '../../config/env.js';
 import { logger } from '../../utils/logger.js';
+import { AppError } from '../../utils/errors.js';
 
 export interface PasswordResetEmail {
   to: string;
@@ -63,4 +64,32 @@ function logDevelopmentFallback(input: PasswordResetEmail, purpose: OtpPurpose):
 
 export async function sendPasswordResetEmail(input: PasswordResetEmail): Promise<void> {
   return sendOtpEmail(input, 'password-reset');
+}
+
+export interface ContactInquiry {
+  name: string; email: string; topic: string; ticketId?: string; message: string;
+}
+
+export async function sendContactInquiry(input: ContactInquiry): Promise<void> {
+  const subject = `CityPulse contact inquiry: ${input.topic}`;
+  const ticket = input.ticketId ? `\nTicket ID: ${input.ticketId}` : '';
+  const text = `Name: ${input.name}\nEmail: ${input.email}\nTopic: ${input.topic}${ticket}\n\n${input.message}`;
+  const html = `<div style="font-family:Arial,sans-serif;color:#0f1b2a;max-width:600px;margin:0 auto"><h1>CityPulse contact inquiry</h1><p><b>Name:</b> ${escapeHtml(input.name)}</p><p><b>Email:</b> ${escapeHtml(input.email)}</p><p><b>Topic:</b> ${escapeHtml(input.topic)}</p>${input.ticketId ? `<p><b>Ticket ID:</b> ${escapeHtml(input.ticketId)}</p>` : ''}<p style="white-space:pre-wrap">${escapeHtml(input.message)}</p></div>`;
+  if (env.EMAIL_PROVIDER === 'console') {
+    if (env.NODE_ENV === 'development') logger.info({ contactInquiry: { ...input, email: '[REDACTED]' } }, 'CityPulse contact inquiry (delivery disabled)');
+    return;
+  }
+  if (!env.CONTACT_EMAIL) throw new AppError(503, 'SERVICE_UNAVAILABLE', 'Contact form is temporarily unavailable. Please try again later.');
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: env.EMAIL_FROM, to: [env.CONTACT_EMAIL], reply_to: input.email, subject, text, html }),
+  });
+  if (!response.ok) {
+    logger.error({ status: response.status }, 'Resend contact inquiry delivery failed');
+    throw new AppError(503, 'SERVICE_UNAVAILABLE', 'Your message could not be sent right now. Please try again later.');
+  }
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 }

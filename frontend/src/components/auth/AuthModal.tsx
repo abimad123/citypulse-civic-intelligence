@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   CheckCircle2,
@@ -769,7 +770,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <div className="rounded-lg border border-[#E3E8EE] p-3">
                       <label className="flex cursor-pointer items-start gap-2.5 text-[11px] leading-relaxed text-[#44546A]">
                         <input type="checkbox" checked={dpdpConsent} onChange={(e) => { setDpdpConsent(e.target.checked); if (e.target.checked) setSignUpErrors((prev) => ({ ...prev, consent: undefined })); }} className="mt-0.5 h-4 w-4 shrink-0 accent-[#1F4FE0]" />
-                        <span><strong className="mb-0.5 block text-xs text-[#0F1B2A]">DPDP Act 2023 Consent</strong>“I consent to CityPulse storing my name, phone, email, and one-time location/pincode for civic grievance resolution in accordance with the DPDP Act 2023.”</span>
+                        <span><strong className="mb-0.5 block text-xs text-[#0F1B2A]">DPDP Act 2023 Consent</strong>“I consent to CityPulse storing my name, phone, email, and one-time location/pincode for civic grievance resolution in accordance with the DPDP Act 2023.” <Link to="/privacy-policy" onClick={onClose} className="font-semibold text-[#1F4FE0] underline">Privacy Policy</Link></span>
                       </label>
                       {signUpErrors.consent && <p role="alert" className="mt-1.5 text-xs text-[#C23B22]">{signUpErrors.consent}</p>}
                     </div>

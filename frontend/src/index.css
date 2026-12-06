@@ -128,8 +128,3 @@
     @apply font-sans;
     }
 }
-
-html.a11y-high-contrast body { background: #fff !important; color: #000 !important; }
-html.a11y-high-contrast body :is(button,input,select,textarea) { border-color: #0f1b2a !important; }
-html.a11y-high-contrast body a:not(.a11y-skip) { text-decoration: underline; text-underline-offset: 2px; }
-html.a11y-high-contrast body :focus-visible { outline: 3px solid #0f1b2a !important; outline-offset: 2px; }
