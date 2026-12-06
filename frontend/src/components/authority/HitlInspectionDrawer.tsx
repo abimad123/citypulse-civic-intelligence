@@ -22,6 +22,7 @@ import type {
 import { WARD_CONFIG } from '../../types/civic';
 import { dispatchFieldCrew, fetchComplaintDetail, fetchComplaintTimeline, reviewRepairVerification, submitHitlDecision, USE_MOCK_API } from '../../services/api';
 import { EvidencePhotoGallery } from '../common/EvidencePhotoGallery';
+import { CivicMediaImage } from '../common/CivicMediaImage';
 
 export interface HitlInspectionDrawerProps {
   complaint: CivicComplaint | null;
@@ -571,7 +572,7 @@ export const HitlInspectionDrawer: React.FC<HitlInspectionDrawerProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {afterImgs.length ? afterImgs.map((src, idx) => (
                 <div key={`${src}-${idx}`} className="rounded-lg border border-[#DDE3EA] bg-white overflow-hidden">
-                  <img src={src} alt={`Field repair evidence ${idx + 1}`} className="w-full h-40 object-cover" />
+                  <CivicMediaImage src={src} alt={`Field repair evidence ${idx + 1}`} className="w-full h-40 object-cover" />
                 </div>
               )) : <div className="rounded-lg border border-dashed border-[#DDE3EA] bg-white p-5 text-center text-xs text-[#5B6B7C] sm:col-span-2"><ImageIcon className="mx-auto mb-2 h-5 w-5" />No after-repair photos are available.</div>}
             </div>

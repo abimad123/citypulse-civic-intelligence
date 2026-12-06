@@ -27,7 +27,7 @@ import { FieldWorkerPortal } from '../../pages/FieldWorkerPortal';
 import { WorkerProfile } from '../../pages/WorkerProfile';
 import { GisHotspotMap } from '../../pages/GisHotspotMap';
 import { CityPulseLogo } from '../common/CityPulseLogo';
-import { AccessibilityToolbar, BhashiniLanguageMenu } from '../common/BhashiniLanguageMenu';
+import { BhashiniLanguageMenu } from '../common/BhashiniLanguageMenu';
 import { useLanguage } from '../../context/LanguageContext';
 
 export type TabKey = 'authority' | 'map' | 'citizen' | 'worker';
@@ -205,7 +205,6 @@ export const AppShell: React.FC<AppShellProps> = ({
             <span className="inline-flex items-center gap-1.5"><span>AI Pipeline: Online • 98.4% SLA</span>{isTranslating && <Loader2 className="h-3 w-3 animate-spin" aria-label="Translating page" />}</span>
           </div>
           <BhashiniLanguageMenu />
-          <AccessibilityToolbar />
           <button onClick={onNavigateHome} className="flex items-center gap-1.5 rounded-lg border border-[#E3E8EE] px-2 py-1.5 text-xs font-semibold text-[#44546A] transition-colors hover:bg-[#F5F7FA] hover:text-[#0F1B2A] sm:px-3">
             <ArrowLeft className="w-3.5 h-3.5 text-[#5B6B7C]" strokeWidth={1.75} />
             <span className="hidden sm:inline">Home</span>

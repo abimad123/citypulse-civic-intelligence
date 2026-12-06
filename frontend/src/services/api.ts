@@ -101,6 +101,31 @@ export function getAccessToken() {
   return localStorage.getItem(AT);
 }
 
+export function isProtectedMediaUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url, API_BASE_URL);
+    const apiPath = new URL(API_BASE_URL).pathname.replace(/\/$/, '');
+    return parsed.origin === API_ORIGIN && parsed.pathname.startsWith(`${apiPath}/media/`);
+  } catch {
+    return false;
+  }
+}
+
+/** Loads protected evidence with the current bearer token for use in an <img> blob URL. */
+export async function fetchMediaObjectUrl(url: string): Promise<string> {
+  if (!isProtectedMediaUrl(url)) throw new Error('Invalid evidence URL');
+  let token = getAccessToken();
+  if (!token) throw new Error('Sign in to view this evidence');
+  let response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  if (response.status === 401 && await refreshAccess()) {
+    token = getAccessToken();
+    if (!token) throw new Error('Sign in to view this evidence');
+    response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  }
+  if (!response.ok) throw new Error('Evidence is unavailable or you do not have access');
+  return URL.createObjectURL(await response.blob());
+}
+
 export function resolveMediaUrl(url: string): string {
   const val = url.trim();
   if (!val) return '';
@@ -167,6 +192,47 @@ export async function apiRegister(name: string, email: string, password: string,
   }, false);
   saveTokens(data.tokens);
   return data.user;
+}
+
+export interface RegistrationInput {
+  fullName: string;
+  email: string;
+  password: string;
+  phone: string;
+  pincode: string;
+  latitude?: number;
+  longitude?: number;
+  dpdpConsent: true;
+}
+
+export async function apiInitiateRegistration(input: RegistrationInput) {
+  return request<{ message: string }>('/auth/register/initiate', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }, false);
+}
+
+export async function apiVerifyRegistration(email: string, otp: string) {
+  const data = await request<{ user: ApiUser; tokens: AuthTokens }>('/auth/register/verify', {
+    method: 'POST',
+    body: JSON.stringify({ email, otp }),
+  }, false);
+  saveTokens(data.tokens);
+  return data.user;
+}
+
+export async function apiForgotPassword(email: string) {
+  return request<{ message: string }>('/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  }, false);
+}
+
+export async function apiResetPassword(email: string, otp: string, newPassword: string) {
+  return request<{ message: string }>('/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ email, otp, newPassword }),
+  }, false);
 }
 
 export async function apiMe() {
@@ -408,4 +474,12 @@ export async function dispatchFieldCrew(payload: DispatchCrewPayload, complaint:
     method: 'POST', body: JSON.stringify(payload),
   });
   return mapComplaint(take(data) as Record<string, unknown>);
+}
+
+export interface ContactInquiry {
+  name: string; email: string; topic: 'portal-account' | 'sla-escalation' | 'privacy-request' | 'municipal-onboarding'; ticketId?: string; message: string;
+}
+
+export async function apiContactInquiry(input: ContactInquiry) {
+  return request<{ message: string }>('/contact', { method: 'POST', body: JSON.stringify(input) }, false);
 }

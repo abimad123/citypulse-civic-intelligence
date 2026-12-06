@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import type { CivicComplaint } from '../types/civic';
 import { useAuth } from '../context/AuthContext';
 import { AuthModal } from '../components/auth/AuthModal';
 import { CityPulseLogo } from '../components/common/CityPulseLogo';
-import { AccessibilityToolbar, BhashiniLanguageMenu } from '../components/common/BhashiniLanguageMenu';
+import { BhashiniLanguageMenu } from '../components/common/BhashiniLanguageMenu';
 import { ArrowUpRight, Construction, Droplets, Lightbulb, Trash2, Waves } from 'lucide-react';
 import { IndiaCivicNetwork3D } from '../components/landing/IndiaCivicNetwork3D';
 import { WorkflowRoleDioramas3D } from '../components/landing/WorkflowRoleDioramas3D';
@@ -488,6 +488,8 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
                   </button>
                 );
               })}
+              <Link to="/about" className={`rounded-md px-3.5 py-1.5 text-xs font-semibold text-[#44546A] hover:text-[#1F4FE0] ${focus}`}>About</Link>
+              <Link to="/contact" className={`rounded-md px-3.5 py-1.5 text-xs font-semibold text-[#44546A] hover:text-[#1F4FE0] ${focus}`}>Contact</Link>
             </nav>
 
             {/* Right Status & Primary Action Group */}
@@ -529,13 +531,11 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
                 </span>
               </button>
               <BhashiniLanguageMenu />
-              <AccessibilityToolbar />
             </div>
 
             {/* Mobile Menu Toggle Button */}
             <div className="flex items-center md:hidden">
               <BhashiniLanguageMenu />
-              <AccessibilityToolbar />
               <button
                 onClick={() => setMobileOpen(!mobileOpen)}
                 aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
@@ -621,6 +621,10 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
                     <span className="cp-mono font-medium">Across India</span>
                   </div>
 
+                  <div className="flex gap-4 px-1 text-sm font-semibold text-[#44546A]">
+                    <Link to="/about" onClick={() => setMobileOpen(false)}>About</Link>
+                    <Link to="/contact" onClick={() => setMobileOpen(false)}>Contact</Link>
+                  </div>
                   <div className="flex flex-col gap-2">
                     <button
                       onClick={() => {
@@ -1031,6 +1035,9 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
                 <a href="#journey-title">How It Works</a>
                 <a href="#pipeline">AI Pipeline</a>
                 <a href="#workspaces">Live Demo</a>
+                <Link to="/about">About Us</Link>
+                <Link to="/contact">Contact Us</Link>
+                <Link to="/privacy-policy">Privacy Policy</Link>
               </nav>
 
               <nav className="footer-column footer-navigation" aria-label="Navigation">
@@ -1039,10 +1046,7 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
                 <button onClick={() => navigateTo('authority')}>Authority Command</button>
                 <button onClick={() => navigateTo('map')}>GIS Hotspot Map</button>
                 <button onClick={() => navigateTo('worker')}>Field Crew App</button>
-                <details className="footer-privacy">
-                  <summary>DPDP Privacy</summary>
-                  <p>Report images have EXIF metadata stripped before municipal ingestion. Phone numbers are masked during field visits.</p>
-                </details>
+                <Link to="/privacy-policy">DPDP Act 2023 Privacy Policy</Link>
               </nav>
 
               <nav className="footer-column footer-regions" aria-label="Active municipal regions">

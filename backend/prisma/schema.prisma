@@ -187,6 +187,10 @@ model User {
   status       AccountStatus @default(ACTIVE)
   badgeId      String        @unique
   phone        String?
+  pincode      String?
+  signupLatitude  Float?
+  signupLongitude Float?
+  dpdpConsentAt DateTime?
   isDemoData   Boolean       @default(false)
   lastLoginAt  DateTime?
   createdAt    DateTime      @default(now())
@@ -205,6 +209,34 @@ model User {
   uploadedMedia     ComplaintMedia[]
   duplicateReviews  DuplicateCandidate[]
   idempotencyKeys   IdempotencyKey[]
+  passwordResetOtps PasswordResetOtp[]
+}
+
+model RegistrationOtp {
+  id         String    @id @default(uuid()) @db.Uuid
+  email      String
+  payloadJson Json
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([email, expiresAt])
+}
+
+model PasswordResetOtp {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int       @default(0)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
 }
 
 model RefreshSession {

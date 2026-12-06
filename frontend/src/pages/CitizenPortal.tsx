@@ -695,7 +695,7 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
                         key={photo.id}
                         className="relative aspect-square rounded-xl border border-[#CBD3DD] overflow-hidden bg-slate-100 group"
                       >
-                        <img src={photo.url} alt={photo.name} className="w-full h-full object-cover" />
+                        <CivicMediaImage src={photo.url} alt={photo.name} className="w-full h-full object-cover" />
                         <button
                           type="button"
                           onClick={() => removePhoto(photo.id)}

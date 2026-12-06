@@ -11,10 +11,12 @@ import { adminRouter } from '../modules/admin/admin.routes.js';
 import { mediaRouter } from '../modules/media/media.routes.js';
 import { referenceRouter } from '../modules/reference/reference.routes.js';
 import { healthRouter } from '../modules/health/health.routes.js';
+import { contactRouter } from '../modules/contact/contact.routes.js';
 
 export const apiRouter = Router();
 apiRouter.use('/', healthRouter);
 apiRouter.use('/auth', authRouter);
+apiRouter.use('/contact', contactRouter);
 apiRouter.use('/users', usersRouter);
 apiRouter.use('/complaints', complaintsRouter);
 apiRouter.use('/work-orders', workOrdersRouter);

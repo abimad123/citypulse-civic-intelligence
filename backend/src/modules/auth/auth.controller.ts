@@ -3,19 +3,49 @@ import { parse } from '../../middlewares/validate.js';
 import { principal } from '../../middlewares/auth.js';
 import { created, ok } from '../../utils/http.js';
 import * as auth from './auth.service.js';
-import { loginSchema, logoutSchema, refreshSchema, registerSchema } from './auth.schemas.js';
+import { forgotPasswordSchema, loginSchema, logoutSchema, parseRegisterInitiate, refreshSchema, registerSchema, registerVerifySchema, resetPasswordSchema } from './auth.schemas.js';
 import { getMe } from '../users/user.service.js';
+import { env } from '../../config/env.js';
+import { AppError } from '../../utils/errors.js';
 
 const client = (req: Request) => ({ userAgent: req.get('user-agent'), ipAddress: req.ip });
 
 export async function register(req: Request, res: Response) {
+  // Keep the old direct-create path for integration fixtures only. Runtime registrations
+  // must use the email-verified initiate/verify flow before any active account is created.
+  if (env.NODE_ENV !== 'test') {
+    throw new AppError(410, 'OTP_REGISTRATION_REQUIRED', 'Use /auth/register/initiate and /auth/register/verify');
+  }
   const input = parse(registerSchema, req.body);
   created(res, await auth.registerCitizen(input, client(req)));
+}
+
+export async function registerInitiate(req: Request, res: Response) {
+  const input = parseRegisterInitiate(req.body);
+  await auth.initiateCitizenRegistration(input);
+  ok(res, { message: 'A 6-digit verification code has been sent to your email.' });
+}
+
+export async function registerVerify(req: Request, res: Response) {
+  const input = parse(registerVerifySchema, req.body);
+  ok(res, await auth.verifyCitizenRegistration(input.email, input.otp, client(req)));
 }
 
 export async function login(req: Request, res: Response) {
   const input = parse(loginSchema, req.body);
   ok(res, await auth.login(input.email, input.password, client(req)));
+}
+
+export async function forgotPassword(req: Request, res: Response) {
+  const input = parse(forgotPasswordSchema, req.body);
+  await auth.requestPasswordReset(input.email);
+  ok(res, { message: 'If an account exists for that email, a 6-digit verification code has been sent.' });
+}
+
+export async function resetPassword(req: Request, res: Response) {
+  const input = parse(resetPasswordSchema, req.body);
+  await auth.resetPassword(input.email, input.otp, input.newPassword);
+  ok(res, { message: 'Password reset successfully.' });
 }
 
 export async function refresh(req: Request, res: Response) {

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { AuthUser, UserRole, CitizenPreferences } from '../types/auth';
-import { apiLogin, apiRegister, apiMe, apiLogout, saveTokens, USE_MOCK_API, type ApiUser } from '../services/api';
+import { apiInitiateRegistration, apiLogin, apiRegister, apiVerifyRegistration, apiMe, apiLogout, saveTokens, USE_MOCK_API, type ApiUser, type RegistrationInput } from '../services/api';
 
 export const DEMO_ACCOUNTS: Partial<Record<UserRole, AuthUser>> = {
   citizen: {
@@ -60,6 +60,8 @@ interface AuthContextType {
   login: (email: string, password: string, role?: UserRole) => Promise<boolean>;
   loginAsDemo: (role: UserRole) => void;
   registerCitizen: (name: string, email: string, password: string, ward?: string) => Promise<void>;
+  initiateCitizenRegistration: (input: RegistrationInput) => Promise<void>;
+  verifyCitizenRegistration: (email: string, otp: string) => Promise<void>;
   updateUserPreferences: (prefs: Partial<CitizenPreferences>, extraInfo?: Partial<AuthUser>) => void;
   logout: () => void;
   canAccessPortal: (portalId: string) => boolean;
@@ -196,6 +198,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(newUser);
   };
 
+  const initiateCitizenRegistration = async (input: RegistrationInput) => {
+    await apiInitiateRegistration(input);
+  };
+
+  const verifyCitizenRegistration = async (email: string, otp: string) => {
+    const next = await apiVerifyRegistration(email, otp);
+    setUser(fromApi(next));
+  };
+
   const updateUserPreferences = (prefs: Partial<CitizenPreferences>, extraInfo?: Partial<AuthUser>) => {
     setUser((prev) => {
       if (!prev) return null;
@@ -232,6 +243,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         loginAsDemo,
         registerCitizen,
+        initiateCitizenRegistration,
+        verifyCitizenRegistration,
         updateUserPreferences,
         logout,
         canAccessPortal,

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BrowserRouter, Routes, Route, useNavigate, useParams, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useNavigate, useParams, Navigate, useLocation } from 'react-router-dom';
 import {
   ShieldAlert,
   ArrowLeft,
@@ -18,6 +18,9 @@ import type { CivicComplaint } from './types/civic';
 import { ROLE_LABELS, type UserRole } from './types/auth';
 import { LanguageProvider } from './context/LanguageContext';
 import { fetchComplaints, fetchWorkOrders, USE_MOCK_API } from './services/api';
+import { PrivacyPolicy } from './pages/PrivacyPolicy';
+import { Contact } from './pages/Contact';
+import { About } from './pages/About';
 
 // Helper for portal descriptive names and role requirements
 const PORTAL_META: Record<TabKey, { name: string; requiredRole: string; description: string }> = {
@@ -348,6 +351,12 @@ const HomeView: React.FC<HomeViewProps> = ({ complaints }) => {
   );
 };
 
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); }, [pathname]);
+  return null;
+}
+
 function App() {
   const [complaints, setComplaints] = useState<CivicComplaint[]>(() => MOCK_COMPLAINTS);
 
@@ -365,7 +374,11 @@ function App() {
     <LanguageProvider>
       <AuthProvider>
         <BrowserRouter>
+          <ScrollToTop />
           <Routes>
+            <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+            <Route path="/contact" element={<Contact />} />
+            <Route path="/about" element={<About />} />
           {/* Landing Overview */}
           <Route path="/" element={<HomeView complaints={complaints} />} />
 
