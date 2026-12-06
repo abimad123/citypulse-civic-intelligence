@@ -19,3 +19,9 @@ export function isOtpExpired(expiresAt: Date, now = new Date()): boolean {
 export function hasOtpAttemptsRemaining(attempts: number): boolean {
   return attempts < OTP_MAX_ATTEMPTS;
 }
+
+/** State to persist for a failed guess; the fifth failure consumes the OTP immediately. */
+export function nextOtpFailure(attempts: number): { attempts: number; exhausted: boolean } {
+  const next = attempts + 1;
+  return { attempts: next, exhausted: next >= OTP_MAX_ATTEMPTS };
+}

@@ -101,6 +101,31 @@ export function getAccessToken() {
   return localStorage.getItem(AT);
 }
 
+export function isProtectedMediaUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url, API_BASE_URL);
+    const apiPath = new URL(API_BASE_URL).pathname.replace(/\/$/, '');
+    return parsed.origin === API_ORIGIN && parsed.pathname.startsWith(`${apiPath}/media/`);
+  } catch {
+    return false;
+  }
+}
+
+/** Loads protected evidence with the current bearer token for use in an <img> blob URL. */
+export async function fetchMediaObjectUrl(url: string): Promise<string> {
+  if (!isProtectedMediaUrl(url)) throw new Error('Invalid evidence URL');
+  let token = getAccessToken();
+  if (!token) throw new Error('Sign in to view this evidence');
+  let response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  if (response.status === 401 && await refreshAccess()) {
+    token = getAccessToken();
+    if (!token) throw new Error('Sign in to view this evidence');
+    response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  }
+  if (!response.ok) throw new Error('Evidence is unavailable or you do not have access');
+  return URL.createObjectURL(await response.blob());
+}
+
 export function resolveMediaUrl(url: string): string {
   const val = url.trim();
   if (!val) return '';

@@ -8,7 +8,7 @@ import { hashRefreshToken, newRefreshToken, signAccessToken } from './tokens.js'
 import { toAuthUser, userWithProfile, type UserWithProfile } from '../users/user.mapper.js';
 import { sendOtpEmail, sendPasswordResetEmail } from '../../integrations/email/email.service.js';
 import { logger } from '../../utils/logger.js';
-import { hasOtpAttemptsRemaining, hashOtp, isOtpExpired, verifyOtp } from './password-reset-otp.js';
+import { hasOtpAttemptsRemaining, hashOtp, isOtpExpired, nextOtpFailure, verifyOtp } from './password-reset-otp.js';
 import type { z } from 'zod';
 import type { registerInitiateSchema } from './auth.schemas.js';
 
@@ -151,12 +151,12 @@ export async function verifyCitizenRegistration(email: string, code: string, cli
   }
   if (!verifyOtp(code, otp.codeHash)) {
     const now = new Date();
-    const nextAttempts = otp.attempts + 1;
+    const failure = nextOtpFailure(otp.attempts);
     const updated = await prisma.registrationOtp.updateMany({
       where: { id: otp.id, usedAt: null, attempts: otp.attempts },
-      data: { attempts: { increment: 1 }, ...(nextAttempts >= 5 ? { usedAt: now } : {}) },
+      data: { attempts: { increment: 1 }, ...(failure.exhausted ? { usedAt: now } : {}) },
     });
-    if (updated.count === 1 && nextAttempts >= 5) {
+    if (updated.count === 1 && failure.exhausted) {
       throw new AppError(429, 'OTP_MAX_ATTEMPTS', 'Too many incorrect verification codes; request a new code');
     }
     throw new AppError(400, 'INVALID_OR_EXPIRED_OTP', 'Invalid or expired verification code');
@@ -256,12 +256,12 @@ export async function resetPassword(email: string, code: string, newPassword: st
   }
   if (!verifyOtp(code, otp.codeHash)) {
     const now = new Date();
-    const nextAttempts = otp.attempts + 1;
+    const failure = nextOtpFailure(otp.attempts);
     const updated = await prisma.passwordResetOtp.updateMany({
       where: { id: otp.id, usedAt: null, attempts: otp.attempts },
-      data: { attempts: { increment: 1 }, ...(nextAttempts >= 5 ? { usedAt: now } : {}) },
+      data: { attempts: { increment: 1 }, ...(failure.exhausted ? { usedAt: now } : {}) },
     });
-    if (updated.count === 1 && nextAttempts >= 5) {
+    if (updated.count === 1 && failure.exhausted) {
       throw new AppError(429, 'OTP_MAX_ATTEMPTS', 'Too many incorrect verification codes; request a new code');
     }
     throw new AppError(400, 'INVALID_OR_EXPIRED_OTP', 'Invalid or expired verification code');

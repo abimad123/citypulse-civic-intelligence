@@ -16,7 +16,7 @@ const EnvSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   API_VERSION: z.string().default('v1'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
+  TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(process.env.NODE_ENV === 'production' ? 1 : 0),
   BODY_LIMIT: z.string().default('100kb'),
 
   DATABASE_URL: z.string().min(1),
@@ -93,6 +93,9 @@ function loadEnv(): Env {
   }
   if (env.NODE_ENV === 'production' && env.CORS_ORIGIN.includes('*')) {
     throw new Error('Invalid environment configuration: wildcard CORS_ORIGIN is not allowed in production');
+  }
+  if (env.NODE_ENV === 'production' && env.TRUST_PROXY === 0) {
+    throw new Error('Invalid environment configuration: set TRUST_PROXY to the exact reverse-proxy hop count in production');
   }
   return env;
 }

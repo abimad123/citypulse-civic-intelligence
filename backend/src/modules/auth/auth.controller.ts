@@ -5,10 +5,17 @@ import { created, ok } from '../../utils/http.js';
 import * as auth from './auth.service.js';
 import { forgotPasswordSchema, loginSchema, logoutSchema, parseRegisterInitiate, refreshSchema, registerSchema, registerVerifySchema, resetPasswordSchema } from './auth.schemas.js';
 import { getMe } from '../users/user.service.js';
+import { env } from '../../config/env.js';
+import { AppError } from '../../utils/errors.js';
 
 const client = (req: Request) => ({ userAgent: req.get('user-agent'), ipAddress: req.ip });
 
 export async function register(req: Request, res: Response) {
+  // Keep the old direct-create path for integration fixtures only. Runtime registrations
+  // must use the email-verified initiate/verify flow before any active account is created.
+  if (env.NODE_ENV !== 'test') {
+    throw new AppError(410, 'OTP_REGISTRATION_REQUIRED', 'Use /auth/register/initiate and /auth/register/verify');
+  }
   const input = parse(registerSchema, req.body);
   created(res, await auth.registerCitizen(input, client(req)));
 }
