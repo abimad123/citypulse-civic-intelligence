@@ -1,15 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import type { CivicComplaint } from '../types/civic';
 import { useAuth } from '../context/AuthContext';
 import { AuthModal } from '../components/auth/AuthModal';
-import { CityPulseLogo } from '../components/common/CityPulseLogo';
-import { BhashiniLanguageMenu } from '../components/common/BhashiniLanguageMenu';
-import { ArrowUpRight, Construction, Droplets, Lightbulb, Trash2, Waves } from 'lucide-react';
+import { Construction, Droplets, Lightbulb, Trash2, Waves } from 'lucide-react';
 import { IndiaCivicNetwork3D } from '../components/landing/IndiaCivicNetwork3D';
 import { WorkflowRoleDioramas3D } from '../components/landing/WorkflowRoleDioramas3D';
 import './homeLanding.css';
+import { PublicFooter, PublicHeader } from './PublicPageLayout';
 
 export type PortalKey = 'authority' | 'map' | 'citizen' | 'worker';
 
@@ -67,6 +66,7 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
   onSelectPortal,
 }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logout, canAccessPortal } = useAuth();
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [pendingPortal, setPendingPortal] = useState<PortalKey | null>(null);
@@ -103,19 +103,12 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
   };
 
   const [activeStage, setActiveStage] = useState<number>(0);
-  const [isScrolled, setIsScrolled] = useState<boolean>(false);
-  const [hoveredNav, setHoveredNav] = useState<string | null>(null);
-  const [mobileOpen, setMobileOpen] = useState<boolean>(false);
 
   useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 10);
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    handleScroll();
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
+    if (!location.hash) return;
+    const id = window.setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth' }), 80);
+    return () => window.clearTimeout(id);
+  }, [location.hash]);
   useEffect(() => {
     const el = vid.current;
     if (!el) return;
@@ -440,232 +433,13 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
         <a className="a11y-skip" href="#main-content">Skip to Main Content</a>
         <style>{FONT_CSS}</style>
 
-        {/* Header */}
-        <header
-          data-ui-translate="true"
-          className={`sticky top-0 z-50 transition-all duration-200 backdrop-blur-md ${isScrolled
-            ? 'border-b border-[#DDE3EA] bg-white/95 shadow-[0_1px_12px_rgba(15,27,42,0.05)]'
-            : 'border-b border-[#E3E8EE] bg-white/85'
-            }`}
-        >
-          <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
-            <button
-              data-no-translate="true"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              aria-label="CityPulse home"
-              className={`flex items-center gap-3 text-left transition-opacity hover:opacity-90 ${focus}`}
-            >
-              <CityPulseLogo size={36} />
-              <span className="text-2xl font-semibold tracking-tight text-[#0F1B2A] sm:text-[34px]">
-                CityPulse
-              </span>
-            </button>
-
-            {/* Desktop Centered Segmented Pill Bar with Smooth Sliding Hover */}
-            <nav
-              className="hidden md:flex items-center rounded-lg border border-[#E3E8EE] bg-[#F5F7FA] p-1"
-              aria-label="Portals & navigation"
-              onMouseLeave={() => setHoveredNav(null)}
-            >
-              {roleConfig.navItems.map((item) => {
-                const isHovered = hoveredNav === item.key;
-                return (
-                  <button
-                    key={item.key}
-                    onMouseEnter={() => setHoveredNav(item.key)}
-                    onClick={item.onClick}
-                    className={`relative rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${focus} ${isHovered ? 'text-white' : 'text-[#44546A]'
-                      }`}
-                  >
-                    {isHovered && (
-                      <motion.span
-                        layoutId="nav-sliding-pill"
-                        transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                        className="absolute inset-0 rounded-md bg-[#1F4FE0] shadow-sm shadow-[#1F4FE0]/25"
-                      />
-                    )}
-                    <span className="relative z-10">{item.label}</span>
-                  </button>
-                );
-              })}
-              <Link to="/about" className={`rounded-md px-3.5 py-1.5 text-xs font-semibold text-[#44546A] hover:text-[#1F4FE0] ${focus}`}>About</Link>
-              <Link to="/contact" className={`rounded-md px-3.5 py-1.5 text-xs font-semibold text-[#44546A] hover:text-[#1F4FE0] ${focus}`}>Contact</Link>
-            </nav>
-
-            {/* Right Status & Primary Action Group */}
-            <div className="hidden md:flex items-center gap-3">
-
-
-              {user ? (
-                <div className="flex items-center gap-2 pl-1">
-                  <span data-user-content="true" className="text-xs font-semibold text-[#0F1B2A]">{user.name}</span>
-                  <span className="cp-mono text-[10px] px-2 py-0.5 rounded-full border border-[#DDE3EA] bg-[#F5F7FA] text-[#44546A] capitalize">
-                    {user.role}
-                  </span>
-                  <button
-                    onClick={logout}
-                    className={`rounded-lg border border-[#CBD3DD] bg-white px-3 py-1.5 text-xs font-semibold text-[#C23B22] hover:bg-red-50 hover:border-[#C23B22]/40 transition-colors cursor-pointer ${focus}`}
-                  >
-                    Sign out
-                  </button>
-                </div>
-              ) : (
-                <button
-                  onClick={() => {
-                    setPendingPortal(null);
-                    setAuthModalOpen(true);
-                  }}
-                  className={`rounded-lg border border-[#0F1B2A]/25 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0F1B2A] hover:border-[#0F1B2A] hover:bg-[#F5F7FA] transition-colors cursor-pointer ${focus}`}
-                >
-                  Sign in
-                </button>
-              )}
-
-              <button
-                onClick={roleConfig.rightCtaAction}
-                className={`group inline-flex items-center gap-1.5 rounded-lg bg-[#1F4FE0] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1840B8] active:bg-[#14338F] cursor-pointer ${focus}`}
-              >
-                <span>{roleConfig.rightCtaLabel}</span>
-                <span className="transition-transform duration-150 group-hover:translate-x-0.5">
-                  <Chevron />
-                </span>
-              </button>
-              <BhashiniLanguageMenu />
-            </div>
-
-            {/* Mobile Menu Toggle Button */}
-            <div className="flex items-center md:hidden">
-              <BhashiniLanguageMenu />
-              <button
-                onClick={() => setMobileOpen(!mobileOpen)}
-                aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-                aria-expanded={mobileOpen}
-                className={`flex h-9 w-9 items-center justify-center rounded-lg border border-[#E3E8EE] bg-white text-[#0F1B2A] transition-colors hover:bg-[#F5F7FA] ${focus}`}
-              >
-                <svg viewBox="0 0 24 24" width="20" height="20" {...stroke} strokeWidth={2}>
-                  <motion.line
-                    x1="4"
-                    y1={mobileOpen ? '4' : '7'}
-                    x2="20"
-                    y2={mobileOpen ? '20' : '7'}
-                    animate={{
-                      y1: mobileOpen ? 4 : 7,
-                      y2: mobileOpen ? 20 : 7,
-                    }}
-                    transition={{ duration: 0.18 }}
-                  />
-                  <motion.line
-                    x1="4"
-                    y1="12"
-                    x2="20"
-                    y2="12"
-                    animate={{ opacity: mobileOpen ? 0 : 1 }}
-                    transition={{ duration: 0.15 }}
-                  />
-                  <motion.line
-                    x1="4"
-                    y1={mobileOpen ? '20' : '17'}
-                    x2="20"
-                    y2={mobileOpen ? '4' : '17'}
-                    animate={{
-                      y1: mobileOpen ? 20 : 17,
-                      y2: mobileOpen ? 4 : 17,
-                    }}
-                    transition={{ duration: 0.18 }}
-                  />
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          {/* Responsive Mobile Menu Drawer */}
-          <AnimatePresence>
-            {mobileOpen && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                className="overflow-hidden border-t border-[#E3E8EE] bg-white md:hidden"
-              >
-                <div className="p-4 space-y-3">
-                  <div className="divide-y divide-[#E3E8EE] rounded-xl border border-[#E3E8EE] bg-[#F5F7FA] overflow-hidden">
-                    {visiblePortals.map((p) => (
-                      <button
-                        key={p.key}
-                        onClick={() => {
-                          setMobileOpen(false);
-                          navigateTo(p.key);
-                        }}
-                        className={`flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-[#EAF0FF]/50 ${focus}`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#1F4FE0] border border-[#E3E8EE]">
-                            {p.icon}
-                          </span>
-                          <div>
-                            <p className="text-sm font-semibold text-[#0F1B2A]">{p.title}</p>
-                            <p className="text-xs text-[#5B6B7C]">{p.audience}</p>
-                          </div>
-                        </div>
-                        <Chevron />
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center justify-between px-2 py-1 text-xs text-[#5B6B7C]">
-                    <div className="flex items-center gap-2">
-                      <span className="h-2 w-2 rounded-full bg-[#1E9E6A]" />
-                      <span>Five civic issue types</span>
-                    </div>
-                    <span className="cp-mono font-medium">Across India</span>
-                  </div>
-
-                  <div className="flex gap-4 px-1 text-sm font-semibold text-[#44546A]">
-                    <Link to="/about" onClick={() => setMobileOpen(false)}>About</Link>
-                    <Link to="/contact" onClick={() => setMobileOpen(false)}>Contact</Link>
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    <button
-                      onClick={() => {
-                        setMobileOpen(false);
-                        roleConfig.rightCtaAction();
-                      }}
-                      className={`w-full flex items-center justify-center gap-2 rounded-lg bg-[#1F4FE0] py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1840B8] active:bg-[#14338F] cursor-pointer ${focus}`}
-                    >
-                      <span>{roleConfig.rightCtaLabel}</span>
-                      <Chevron />
-                    </button>
-
-                    {user ? (
-                      <button
-                        onClick={() => {
-                          setMobileOpen(false);
-                          logout();
-                        }}
-                        className={`w-full flex items-center justify-center rounded-lg border border-[#CBD3DD] bg-white py-2.5 text-sm font-semibold text-[#C23B22] hover:bg-red-50 hover:border-[#C23B22]/40 transition-colors cursor-pointer ${focus}`}
-                      >
-                        Sign out (<span data-user-content="true">{user.name}</span>)
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => {
-                          setMobileOpen(false);
-                          setPendingPortal(null);
-                          setAuthModalOpen(true);
-                        }}
-                        className={`w-full flex items-center justify-center rounded-lg border border-[#0F1B2A]/25 bg-white py-2.5 text-sm font-semibold text-[#0F1B2A] hover:border-[#0F1B2A] hover:bg-[#F5F7FA] transition-colors cursor-pointer ${focus}`}
-                      >
-                        Sign in
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </header>
-
+        <PublicHeader
+          onSignIn={() => { setPendingPortal(null); setAuthModalOpen(true); }}
+          onReport={() => { setPendingPortal('citizen'); setAuthModalOpen(true); }}
+          onSignOut={logout}
+          userName={user?.name}
+          userRole={user?.role}
+        />
         <main id="main-content" tabIndex={-1} data-ui-translate="true">
           {/* Hero */}
           <section className="home-hero" aria-labelledby="home-title">
@@ -1014,55 +788,11 @@ export const HomeLanding: React.FC<HomeLandingProps> = ({
 
         </main>
 
-        <footer data-ui-translate="true" className="city-footer">
-          <video ref={vid} autoPlay loop muted playsInline preload="metadata" aria-hidden="true" tabIndex={-1} className="city-footer-video">
-            <source src="https://assets.appitstudio.com/cooldock/d3ec9e209bedbef0/images/cooldock/hero/scene-optimized.mp4" type="video/mp4" />
-          </video>
-          <div className="city-footer-fade" aria-hidden="true" />
-          <div className="city-footer-content">
-            <div className="footer-grid">
-              <div className="footer-brand">
-                <a href="#main-content" data-no-translate="true" className="footer-brand-mark" aria-label="CityPulse AI home"><CityPulseLogo size={46} /><span>CityPulse AI</span></a>
-                <p className="footer-brand-title">Your city’s live civic command.</p>
-                <p className="footer-brand-copy">CityPulse brings street-level reporting, AI triage, ward heatmaps, and field crew verification into one unified civic workflow across India.</p>
-                <button onClick={() => navigateTo('citizen')} className={`footer-primary ${focus}`}><ArrowUpRight aria-hidden="true" />Report an Issue</button>
-              </div>
-
-              <nav className="footer-column footer-menu" aria-label="Menu">
-                <h3>Menu</h3>
-                <a href="#main-content">Home</a>
-                <a href="#issues">Issue Categories</a>
-                <a href="#journey-title">How It Works</a>
-                <a href="#pipeline">AI Pipeline</a>
-                <a href="#workspaces">Live Demo</a>
-                <Link to="/about">About Us</Link>
-                <Link to="/contact">Contact Us</Link>
-                <Link to="/privacy-policy">Privacy Policy</Link>
-              </nav>
-
-              <nav className="footer-column footer-navigation" aria-label="Navigation">
-                <h3>Navigation</h3>
-                <button onClick={() => navigateTo('citizen')}>Citizen Portal</button>
-                <button onClick={() => navigateTo('authority')}>Authority Command</button>
-                <button onClick={() => navigateTo('map')}>GIS Hotspot Map</button>
-                <button onClick={() => navigateTo('worker')}>Field Crew App</button>
-                <Link to="/privacy-policy">DPDP Act 2023 Privacy Policy</Link>
-              </nav>
-
-              <nav className="footer-column footer-regions" aria-label="Active municipal regions">
-                <h3>Active Regions</h3>
-                <button onClick={() => navigateTo('map')}>Ludhiana <span>• MCL</span></button>
-                <button onClick={() => navigateTo('map')}>Kollam <span>• KMC</span></button>
-                <button onClick={() => navigateTo('map')}>Delhi NCR <span>• MCD</span></button>
-                <button onClick={() => navigateTo('map')}>Bengaluru <span>• BBMP</span></button>
-                <button onClick={() => navigateTo('map')}>Mumbai <span>• BMC</span></button>
-                <button onClick={() => navigateTo('map')}>Pan-India <span>28 States &amp; 8 UTs</span></button>
-              </nav>
-            </div>
-          </div>
-          <div className="footer-display" aria-hidden="true">CityPulse</div>
-        </footer>
-
+        <PublicFooter
+          videoRef={vid}
+          onReport={() => navigateTo('citizen')}
+          onPortal={navigateTo}
+        />
         {/* Role-Based Auth Modal */}
         <AuthModal
           isOpen={authModalOpen}

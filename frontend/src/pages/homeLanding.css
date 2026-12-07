@@ -13,6 +13,8 @@
 }
 
 .citypulse-home header nav { background: #f3f1ec !important; }
+.public-main-nav { display: flex !important; }
+@media (max-width: 767px) { .public-main-nav { display: none !important; } }
 .citypulse-home header button:focus-visible,
 .citypulse-home a:focus-visible,
 .citypulse-home button:focus-visible { outline-color: var(--home-blue); }
