@@ -24,14 +24,13 @@ const emailContent = (code: string, expiresInMinutes: number, purpose: OtpPurpos
 
 export async function sendOtpEmail(input: PasswordResetEmail, purpose: OtpPurpose): Promise<void> {
   if (env.EMAIL_PROVIDER === 'console') {
-    if (env.NODE_ENV === 'development') {
-      logger.info({ to: input.to, otp: input.code, purpose }, 'CityPulse verification code');
-    }
+    logger.info({ provider: 'console', recipient: input.to, otp: input.code, purpose }, 'CityPulse verification code');
     return;
   }
 
+  let response: Response;
   try {
-    const response = await fetch('https://api.resend.com/emails', {
+    response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${env.RESEND_API_KEY}`,
@@ -43,22 +42,25 @@ export async function sendOtpEmail(input: PasswordResetEmail, purpose: OtpPurpos
         ...emailContent(input.code, input.expiresInMinutes, purpose),
       }),
     });
-    if (!response.ok) {
-      logger.error({ status: response.status }, 'Resend verification email failed');
-      if (logDevelopmentFallback(input, purpose)) return;
-      throw new Error('Verification email delivery failed');
-    }
   } catch (err) {
+    const detail = err instanceof Error ? { error: err.message, errorType: err.name } : { error: 'Unknown transport error' };
+    logger.error({ provider: 'resend', recipient: input.to, purpose, ...detail }, 'Resend verification email request failed');
     if (logDevelopmentFallback(input, purpose)) return;
     throw err;
+  }
+
+  if (!response.ok) {
+    logger.error({ provider: 'resend', recipient: input.to, purpose, status: response.status }, 'Resend rejected verification email');
+    if (logDevelopmentFallback(input, purpose)) return;
+    throw new Error('Verification email delivery failed');
   }
 }
 
 /** Keep local sign-up usable when Resend is unavailable; never bypass delivery in production. */
 function logDevelopmentFallback(input: PasswordResetEmail, purpose: OtpPurpose): boolean {
   if (env.NODE_ENV !== 'development') return false;
-  logger.warn({ purpose }, 'Resend unavailable; using the development console OTP');
-  logger.info({ to: input.to, otp: input.code, purpose }, 'CityPulse verification code');
+  logger.warn({ provider: 'resend', fallback: 'console', recipient: input.to, purpose }, 'Resend unavailable; using the development console OTP');
+  logger.info({ provider: 'console', recipient: input.to, otp: input.code, purpose }, 'CityPulse verification code');
   return true;
 }
 
