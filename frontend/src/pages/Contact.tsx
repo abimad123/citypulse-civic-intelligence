@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowUpRight, MessageSquareText } from 'lucide-react';
 import { apiContactInquiry, type ContactInquiry } from '../services/api';
 import { PublicPageLayout, PublicSection } from './PublicPageLayout';
 
@@ -23,7 +24,7 @@ export const Contact: React.FC = () => {
     finally { setBusy(false); }
   };
   return <PublicPageLayout eyebrow="Contact CityPulse" title="How can we help?" intro="Choose the channel that best matches your request. Our team will use your message to route it to the right support contact.">
-    <div role="note" className="rounded-2xl border border-blue-200 bg-blue-50 p-6 text-[#183B84]"><h2 className="text-lg font-bold">Reporting an active civic issue?</h2><p className="mt-2 leading-relaxed">Submit potholes, streetlights, sanitation, water and other active civic complaints using <Link to="/citizen" className="font-bold underline">Report Issue</Link>. This creates a complaint with an automated SLA tracking ticket (TKT-...) so you can follow its progress.</p></div>
+    <div role="note" className="public-contact-note"><MessageSquareText className="mt-0.5 h-5 w-5 shrink-0 text-[#1F4FE0]" aria-hidden="true" /><div><h2>Reporting an active civic issue?</h2><p>Submit potholes, streetlights, sanitation, water and other active civic complaints using <Link to="/citizen">Report Issue</Link>. This creates a complaint with an automated SLA tracking ticket (TKT-...) so you can follow its progress.</p></div></div>
     <div className="grid gap-5 lg:grid-cols-2">
       <PublicSection title="Contact channels"><dl className="space-y-4"><div><dt className="font-semibold text-[#0F1B2A]">Portal & Account Support</dt><dd>Use the contact form and select Portal &amp; Account Support.</dd></div><div><dt className="font-semibold text-[#0F1B2A]">SLA Escalation / Unresolved Ticket Review</dt><dd>Include your TKT reference and select SLA Escalation.</dd></div><div><dt className="font-semibold text-[#0F1B2A]">DPDP Act 2023 Data &amp; Privacy Requests</dt><dd>Choose the DPDP topic to request access, correction, consent withdrawal or erasure. See our <Link className="text-[#1F4FE0] underline" to="/privacy-policy">Privacy Policy</Link>.</dd></div><div><dt className="font-semibold text-[#0F1B2A]">Municipal Ward / Department Onboarding</dt><dd>Choose Municipal Onboarding and include your ward or department details.</dd></div></dl></PublicSection>
       <PublicSection title="Send an inquiry">
@@ -38,6 +39,6 @@ export const Contact: React.FC = () => {
         </form>}
       </PublicSection>
     </div>
-    <div className="grid gap-5 md:grid-cols-2"><PublicSection title="CityPulse helpdesk"><p>Helpdesk hours: Monday–Friday, 9:00 AM–5:00 PM IST, excluding public holidays. For portal questions, use the inquiry form above.</p><p>DPDP privacy grievances can be sent through the same form using the privacy request topic.</p></PublicSection><PublicSection title="Municipal Control Room — Ludhiana"><p>For municipal civic complaints in Ludhiana, contact the Municipal Corporation Ludhiana helpline at <a className="font-semibold text-[#1F4FE0] underline" href="tel:180018000172">1800 1800 0172</a>. Official office hours listed by MCL are Monday–Friday, 9:00 AM–5:00 PM, excluding public holidays.</p><p><a className="font-semibold text-[#1F4FE0] underline" href="https://mcludhiana.punjab.gov.in/Home/ContactUs?lng=en&amp;mcid=1010" target="_blank" rel="noreferrer">Municipal Corporation Ludhiana official contacts</a></p></PublicSection></div>
+    <div className="grid gap-5 md:grid-cols-2"><PublicSection title="CityPulse helpdesk"><p>Helpdesk hours: Monday–Friday, 9:00 AM–5:00 PM IST, excluding public holidays. For portal questions, use the inquiry form above.</p><p>DPDP privacy grievances can be sent through the same form using the privacy request topic.</p></PublicSection><PublicSection title="Municipal Control Room — Ludhiana"><p>For municipal civic complaints in Ludhiana, contact the Municipal Corporation Ludhiana helpline at <a className="font-semibold text-[#1F4FE0] underline" href="tel:180018000172">1800 1800 0172 <ArrowUpRight className="inline h-3.5 w-3.5" aria-hidden="true" /></a>. Official office hours listed by MCL are Monday–Friday, 9:00 AM–5:00 PM, excluding public holidays.</p><p><a className="font-semibold text-[#1F4FE0] underline" href="https://mcludhiana.punjab.gov.in/Home/ContactUs?lng=en&amp;mcid=1010" target="_blank" rel="noreferrer">Municipal Corporation Ludhiana official contacts <ArrowUpRight className="inline h-3.5 w-3.5" aria-hidden="true" /></a></p></PublicSection></div>
   </PublicPageLayout>;
 };

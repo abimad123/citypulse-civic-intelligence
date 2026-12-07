@@ -79,18 +79,29 @@ export const PublicFooter: React.FC<ChromeProps> = ({ onReport, onPortal, videoR
   );
 };
 
-export const PublicPageLayout: React.FC<React.PropsWithChildren<{ eyebrow: string; title: string; intro: string }>> = ({ eyebrow, title, intro, children }) => (
-  <div className="cp-root citypulse-home min-h-screen bg-white text-[#0F1B2A] antialiased selection:bg-[#1F4FE0] selection:text-white">
-    <a className="a11y-skip" href="#main-content">Skip to Main Content</a>
-    <style>{`@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap'); .cp-root { font-family: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif; }`}</style>
-    <PublicHeader />
-    <main id="main-content" tabIndex={-1} className="mx-auto max-w-5xl px-5 py-12 sm:py-16">
-      <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#1F4FE0]">{eyebrow}</p><h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">{title}</h1><p className="mt-5 max-w-3xl text-lg leading-relaxed text-[#526276]">{intro}</p><div className="mt-10 space-y-6">{children}</div>
-    </main>
-    <PublicFooter />
-  </div>
-);
+export const PublicPageLayout: React.FC<React.PropsWithChildren<{ eyebrow: string; title: string; intro: string }>> = ({ eyebrow, title, intro, children }) => {
+  const words = title.split(' ');
+  const end = words.pop();
+  return (
+    <div className="cp-root citypulse-home public-page min-h-screen text-[#0F1B2A] antialiased selection:bg-[#1F4FE0] selection:text-white">
+      <a className="a11y-skip" href="#main-content">Skip to Main Content</a>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap'); .cp-root { font-family: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif; }`}</style>
+      <PublicHeader />
+      <main id="main-content" tabIndex={-1}>
+        <section className="public-page-hero" aria-labelledby="public-title">
+          <div className="public-page-hero-inner">
+            <p className="public-page-kicker"><span aria-hidden="true" />{eyebrow}</p>
+            <h1 id="public-title">{words.join(' ')}{words.length > 0 ? ' ' : ''}<em>{end}</em></h1>
+            <p className="public-page-intro">{intro}</p>
+          </div>
+        </section>
+        <div className="public-content">{children}</div>
+      </main>
+      <PublicFooter />
+    </div>
+  );
+};
 
 export const PublicSection: React.FC<React.PropsWithChildren<{ title: string }>> = ({ title, children }) => (
-  <section className="rounded-2xl border border-[#DDE3EA] bg-white p-6 shadow-sm sm:p-8"><h2 className="text-xl font-bold">{title}</h2><div className="mt-3 space-y-3 leading-relaxed text-[#526276]">{children}</div></section>
+  <section className="public-section"><h2>{title}</h2><div className="public-section-body">{children}</div></section>
 );
