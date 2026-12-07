@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   CheckCircle2,
@@ -29,6 +29,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onSuccess,
 }) => {
   const { login, loginAsDemo, initiateCitizenRegistration, verifyCitizenRegistration } = useAuth();
+  const navigate = useNavigate();
   const [tab, setTab] = useState<'signin' | 'signup'>('signin');
   const [isBusy, setIsBusy] = useState(false);
   const [resetStep, setResetStep] = useState<'request' | 'verify' | null>(null);
@@ -61,6 +62,42 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [signUpError, setSignUpError] = useState('');
   const [signUpMessage, setSignUpMessage] = useState('');
   const [signUpErrors, setSignUpErrors] = useState<{ name?: string; email?: string; password?: string; phone?: string; pincode?: string; consent?: string }>({});
+  const verifyLock = useRef(false);
+
+  const reset = useCallback(() => {
+    setTab('signin');
+    setIsBusy(false);
+    setResetStep(null);
+    setResetEmail('');
+    setResetOtp('');
+    setResetPassword('');
+    setShowResetPassword(false);
+    setResetError('');
+    setResetMessage('');
+    setAuthSuccessMessage('');
+    setSignInEmail('');
+    setSignInPassword('');
+    setShowSignInPassword(false);
+    setSignInErrors({});
+    setSignUpName('');
+    setSignUpEmail('');
+    setSignUpPassword('');
+    setShowSignUpPassword(false);
+    setSignUpPhone('');
+    setSignUpPincode('');
+    setSignUpLocation(null);
+    setLocationStatus('');
+    setDpdpConsent(false);
+    setSignUpStep('details');
+    setSignUpOtp('');
+    setSignUpError('');
+    setSignUpMessage('');
+    setSignUpErrors({});
+  }, []);
+
+  useEffect(() => {
+    reset();
+  }, [isOpen, reset]);
 
   if (!isOpen) return null;
 
@@ -172,19 +209,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleVerifyRegistration = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (verifyLock.current || isBusy) return;
     if (!/^\d{6}$/.test(signUpOtp)) {
       setSignUpError('Enter the 6-digit verification code.');
       return;
     }
+    verifyLock.current = true;
     setIsBusy(true);
     setSignUpError('');
     try {
-      await verifyCitizenRegistration(signUpEmail.trim().toLowerCase(), signUpOtp);
+      const verified = await verifyCitizenRegistration(signUpEmail.trim().toLowerCase(), signUpOtp);
+      reset();
       onClose();
       if (onSuccess) onSuccess();
+      navigate(verified.role === 'citizen' ? '/citizen/submission' : verified.role === 'worker' ? '/worker' : '/authority');
     } catch (err) {
       setSignUpError(err instanceof Error ? err.message : 'Verification failed. Check the code and try again.');
     } finally {
+      verifyLock.current = false;
       setIsBusy(false);
     }
   };
@@ -653,7 +695,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       <input autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={signUpOtp} onChange={(e) => setSignUpOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} className="cp-mono w-full rounded-lg border border-[#CBD3DD] px-3 py-2 text-sm tracking-[0.3em] text-[#0F1B2A] focus:border-[#1F4FE0] focus:outline-none focus:ring-1 focus:ring-[#1F4FE0]" placeholder="000000" />
                     </div>
                     {signUpError && <p role="alert" className="text-xs text-[#C23B22]">{signUpError}</p>}
-                    <button type="submit" disabled={isBusy} className="w-full rounded-lg bg-[#1F4FE0] py-2.5 text-sm font-semibold text-white hover:bg-[#1840B8] disabled:opacity-60">{isBusy ? 'Verifying…' : 'Verify & Create Account'}</button>
+                    <button type="submit" disabled={isBusy || verifyLock.current} className="w-full rounded-lg bg-[#1F4FE0] py-2.5 text-sm font-semibold text-white hover:bg-[#1840B8] disabled:cursor-not-allowed disabled:opacity-60">{isBusy ? 'Verifying…' : 'Verify & Create Account'}</button>
                     <div className="flex items-center justify-between text-xs">
                       <button type="button" onClick={handleResendRegistrationOtp} disabled={isBusy} className="font-semibold text-[#1F4FE0] hover:underline disabled:opacity-60">Resend OTP</button>
                       <button type="button" onClick={() => { setSignUpStep('details'); setSignUpError(''); }} className="text-[#5B6B7C] hover:text-[#0F1B2A]">Edit details</button>

@@ -61,7 +61,7 @@ interface AuthContextType {
   loginAsDemo: (role: UserRole) => void;
   registerCitizen: (name: string, email: string, password: string, ward?: string) => Promise<void>;
   initiateCitizenRegistration: (input: RegistrationInput) => Promise<void>;
-  verifyCitizenRegistration: (email: string, otp: string) => Promise<void>;
+  verifyCitizenRegistration: (email: string, otp: string) => Promise<AuthUser>;
   updateUserPreferences: (prefs: Partial<CitizenPreferences>, extraInfo?: Partial<AuthUser>) => void;
   logout: () => void;
   canAccessPortal: (portalId: string) => boolean;
@@ -203,8 +203,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const verifyCitizenRegistration = async (email: string, otp: string) => {
-    const next = await apiVerifyRegistration(email, otp);
-    setUser(fromApi(next));
+    const next = fromApi(await apiVerifyRegistration(email, otp));
+    setUser(next);
+    return next;
   };
 
   const updateUserPreferences = (prefs: Partial<CitizenPreferences>, extraInfo?: Partial<AuthUser>) => {

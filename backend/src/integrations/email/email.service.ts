@@ -50,7 +50,17 @@ export async function sendOtpEmail(input: PasswordResetEmail, purpose: OtpPurpos
   }
 
   if (!response.ok) {
-    logger.error({ provider: 'resend', recipient: input.to, purpose, status: response.status }, 'Resend rejected verification email');
+    const body = await response.json().catch(() => null) as { name?: unknown; message?: unknown; code?: unknown } | null;
+    const detail = {
+      provider: 'resend',
+      recipient: input.to,
+      purpose,
+      status: response.status,
+      errorType: typeof body?.name === 'string' ? body.name : undefined,
+      errorCode: typeof body?.code === 'string' ? body.code : undefined,
+      error: typeof body?.message === 'string' ? body.message : 'Resend returned a non-success response',
+    };
+    logger.error(detail, 'Resend rejected verification email');
     if (logDevelopmentFallback(input, purpose)) return;
     throw new Error('Verification email delivery failed');
   }
