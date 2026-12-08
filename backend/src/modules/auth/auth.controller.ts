@@ -7,6 +7,7 @@ import { forgotPasswordSchema, loginSchema, logoutSchema, parseRegisterInitiate,
 import { getMe } from '../users/user.service.js';
 import { env } from '../../config/env.js';
 import { AppError } from '../../utils/errors.js';
+import * as users from '../users/user.service.js';
 
 const client = (req: Request) => ({ userAgent: req.get('user-agent'), ipAddress: req.ip });
 
@@ -61,4 +62,8 @@ export async function logout(req: Request, res: Response) {
 
 export async function me(req: Request, res: Response) {
   ok(res, await getMe(principal(req).userId));
+}
+
+export async function updateProfile(req: Request, res: Response) {
+  ok(res, await users.updateProfile(principal(req).userId, parse(users.profileSchema, req.body)));
 }

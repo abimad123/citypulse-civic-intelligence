@@ -4,6 +4,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { CityPulseLogo } from '../components/common/CityPulseLogo';
 import { BhashiniLanguageMenu } from '../components/common/BhashiniLanguageMenu';
+import { useAuth } from '../context/AuthContext';
 import './homeLanding.css';
 
 type Portal = 'authority' | 'map' | 'citizen' | 'worker';
@@ -23,10 +24,26 @@ const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 export const PublicHeader: React.FC<ChromeProps> = ({ onSignIn, onReport, userName, userRole, onSignOut }) => {
   const { pathname, hash } = useLocation();
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
   const [hover, setHover] = useState<string | null>(null);
   const active = (path: string) => pathname === path;
   const jump = (id: string) => pathname === '/' ? document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }) : undefined;
-  const activeKey = pathname === '/about' ? 'about' : pathname === '/contact' ? 'contact' : hash === '#workspaces' ? 'workspaces' : hash === '#pipeline' ? 'pipeline' : null;
+  const role = user?.role || userRole || '';
+  const roleKey = role.toLowerCase();
+  const dashPath = roleKey === 'authority' || roleKey === 'officer' || roleKey === 'admin' ? '/authority' : roleKey === 'worker' || roleKey === 'crew' ? '/worker' : '/citizen';
+  const isAuthority = roleKey === 'authority' || roleKey === 'officer' || roleKey === 'admin';
+  const isWorker = roleKey === 'worker' || roleKey === 'crew';
+  const signedIn = Boolean(user || userName);
+  const name = user?.name || userName;
+  const activeKey = pathname === '/about' ? 'about' : pathname === '/contact' ? 'contact' : pathname === dashPath || pathname.startsWith(`${dashPath}/`) ? 'dashboard' : hash === '#workspaces' ? 'workspaces' : hash === '#pipeline' ? 'pipeline' : null;
+  const goCta = () => {
+    if (!signedIn) {
+      if (onReport) onReport();
+      else navigate('/citizen');
+      return;
+    }
+    navigate(isAuthority ? '/authority' : isWorker ? '/worker' : '/citizen/submission');
+  };
   const navCls = (key: string) => `relative rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${focus} ${hover === key || (!hover && activeKey === key) ? 'text-white' : 'text-[#44546A]'}`;
   const navBg = (key: string) => hover === key || (!hover && activeKey === key) ? <motion.span layoutId="public-nav-pill" transition={{ type: 'spring', stiffness: 460, damping: 34 }} className="absolute inset-0 rounded-md bg-[#1F4FE0] shadow-sm shadow-[#1F4FE0]/25" /> : null;
   return (
@@ -41,15 +58,15 @@ export const PublicHeader: React.FC<ChromeProps> = ({ onSignIn, onReport, userNa
           <Link to="/#pipeline" onMouseEnter={() => setHover('pipeline')} onClick={() => jump('pipeline')} aria-current={activeKey === 'pipeline' ? 'location' : undefined} className={navCls('pipeline')}>{navBg('pipeline')}<span className="relative z-10">Pipeline</span></Link>
           <Link to="/about" onMouseEnter={() => setHover('about')} aria-current={active('/about') ? 'page' : undefined} className={navCls('about')}>{navBg('about')}<span className="relative z-10">About</span></Link>
           <Link to="/contact" onMouseEnter={() => setHover('contact')} aria-current={active('/contact') ? 'page' : undefined} className={navCls('contact')}>{navBg('contact')}<span className="relative z-10">Contact</span></Link>
-          <button type="button" onMouseEnter={() => setHover('signin')} onClick={onSignIn ?? (() => navigate('/'))} className={navCls('signin')}>{navBg('signin')}<span className="relative z-10">Sign in</span></button>
+          {signedIn ? <Link to={dashPath} onMouseEnter={() => setHover('dashboard')} aria-current={activeKey === 'dashboard' ? 'page' : undefined} className={navCls('dashboard')}>{navBg('dashboard')}<span className="relative z-10">Dashboard</span></Link> : <button type="button" onMouseEnter={() => setHover('signin')} onClick={onSignIn ?? (() => navigate('/citizen'))} className={navCls('signin')}>{navBg('signin')}<span className="relative z-10">Sign in</span></button>}
         </nav>
         <div className="flex shrink-0 items-center gap-2">
           <BhashiniLanguageMenu />
-          {userName && <button type="button" onClick={onSignOut} className="hidden rounded-lg border border-[#DDE3EA] bg-white px-3 py-2 text-xs font-semibold text-[#44546A] hover:bg-[#F5F7FA] sm:block">Sign out</button>}
-          <button type="button" onClick={onReport ?? (() => navigate('/citizen'))} className={`inline-flex items-center gap-1.5 rounded-lg bg-[#1F4FE0] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1940B8] ${focus}`}><span className="hidden sm:inline">Report an issue</span><span className="sm:hidden">Report</span><ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" /></button>
+          {signedIn && <button type="button" onClick={onSignOut ?? logout} className="rounded-lg border border-[#DDE3EA] bg-white px-3 py-2 text-xs font-semibold text-[#44546A] hover:bg-[#F5F7FA]">Sign out</button>}
+          <button type="button" onClick={goCta} className={`inline-flex items-center gap-1.5 rounded-lg bg-[#1F4FE0] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1940B8] ${focus}`}><span className="hidden sm:inline">{signedIn && isAuthority ? 'Open command center' : signedIn && isWorker ? 'Open field queue' : 'Report an issue'}</span><span className="sm:hidden">{signedIn && isAuthority ? 'Command' : signedIn && isWorker ? 'Field queue' : 'Report'}</span><ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" /></button>
         </div>
       </div>
-      {userName && <p className="sr-only" data-user-content="true">Signed in as {userName}, {userRole}</p>}
+      {signedIn && <p className="sr-only" data-user-content="true">Signed in as {name}, {role}</p>}
     </header>
   );
 };

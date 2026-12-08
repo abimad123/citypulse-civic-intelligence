@@ -13,3 +13,4 @@ authRouter.post('/reset-password', authLimiter, otpVerifyLimiter, c.resetPasswor
 authRouter.post('/refresh', authLimiter, c.refresh);
 authRouter.post('/logout', authenticate, c.logout);
 authRouter.get('/me', authenticate, c.me);
+authRouter.patch('/profile', authenticate, c.updateProfile);

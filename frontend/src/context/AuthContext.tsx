@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { AuthUser, UserRole, CitizenPreferences } from '../types/auth';
-import { apiInitiateRegistration, apiLogin, apiRegister, apiVerifyRegistration, apiMe, apiLogout, saveTokens, USE_MOCK_API, type ApiUser, type RegistrationInput } from '../services/api';
+import { apiInitiateRegistration, apiLogin, apiRegister, apiVerifyRegistration, apiMe, apiUpdateProfile, apiLogout, saveTokens, USE_MOCK_API, type ApiUser, type ProfileInput, type RegistrationInput } from '../services/api';
 
 export const DEMO_ACCOUNTS: Partial<Record<UserRole, AuthUser>> = {
   citizen: {
@@ -63,6 +63,7 @@ interface AuthContextType {
   initiateCitizenRegistration: (input: RegistrationInput) => Promise<void>;
   verifyCitizenRegistration: (email: string, otp: string) => Promise<AuthUser>;
   updateUserPreferences: (prefs: Partial<CitizenPreferences>, extraInfo?: Partial<AuthUser>) => void;
+  updateProfile: (input: ProfileInput) => Promise<void>;
   logout: () => void;
   canAccessPortal: (portalId: string) => boolean;
 }
@@ -222,6 +223,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   };
 
+  const updateProfile = async (input: ProfileInput) => {
+    if (!user) throw new Error('Sign in before saving your profile.');
+    if (!USE_MOCK_API) {
+      setUser(fromApi(await apiUpdateProfile(input)));
+      return;
+    }
+    setUser((prev) => prev ? {
+      ...prev,
+      name: input.name,
+      phone: input.phone || undefined,
+      ward: input.ward,
+      preferences: {
+        ...(prev.preferences || {}),
+        phone: input.phone || undefined,
+        preferredLanguage: input.preferredLanguage as CitizenPreferences['preferredLanguage'],
+        state: input.state,
+        district: input.district,
+        city: input.city,
+        ward: input.ward,
+        pincode: input.pincode,
+        landmark: input.landmark,
+        smsWhatsappAlerts: input.smsWhatsappAlerts,
+        autoStripMetadata: input.autoStripMetadata,
+      },
+    } : null);
+  };
+
   const logout = () => {
     if (!USE_MOCK_API && localStorage.getItem('citypulse_refresh_token')) void apiLogout().catch(() => undefined);
     else saveTokens(null);
@@ -247,6 +275,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         initiateCitizenRegistration,
         verifyCitizenRegistration,
         updateUserPreferences,
+        updateProfile,
         logout,
         canAccessPortal,
       }}

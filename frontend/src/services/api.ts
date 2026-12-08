@@ -57,6 +57,20 @@ export interface ApiUser {
   jurisdictions?: { municipality?: string | null; ward?: string | null }[];
 }
 
+export interface ProfileInput {
+  name: string;
+  phone: string | null;
+  preferredLanguage: string;
+  state: string;
+  district: string;
+  city: string;
+  ward: string;
+  pincode: string;
+  landmark: string;
+  smsWhatsappAlerts: boolean;
+  autoStripMetadata: boolean;
+}
+
 export interface ComplaintInput {
   title?: string;
   description: string;
@@ -240,6 +254,13 @@ export async function apiResetPassword(email: string, otp: string, newPassword: 
 
 export async function apiMe() {
   return request<ApiUser>('/auth/me');
+}
+
+export async function apiUpdateProfile(input: ProfileInput) {
+  return request<ApiUser>('/auth/profile', {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  }, false);
 }
 
 export async function apiLogout() {

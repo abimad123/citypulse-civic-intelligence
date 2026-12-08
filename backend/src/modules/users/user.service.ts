@@ -50,6 +50,8 @@ export const preferencesSchema = z
   })
   .strict();
 
+export const profileSchema = updateMeSchema.merge(preferencesSchema).strict();
+
 export async function getMe(userId: string) {
   const u = await prisma.user.findUnique({ where: { id: userId }, ...userWithProfile });
   if (!u) throw notFound('User');
@@ -63,6 +65,25 @@ export async function updateMe(userId: string, input: z.infer<typeof updateMeSch
 
 export async function updatePreferences(userId: string, input: z.infer<typeof preferencesSchema>) {
   await prisma.userPreference.upsert({ where: { userId }, create: { userId, ...input }, update: input });
+  return getMe(userId);
+}
+
+export async function updateProfile(userId: string, input: z.infer<typeof profileSchema>) {
+  const { name, phone, ...prefs } = input;
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        ...(name !== undefined ? { name } : {}),
+        ...(phone !== undefined ? { phone: phone ? `+91${phone}` : null } : {}),
+      },
+    });
+    await tx.userPreference.upsert({
+      where: { userId },
+      create: { userId, ...prefs },
+      update: prefs,
+    });
+  });
   return getMe(userId);
 }
 

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -47,12 +47,13 @@ export const CitizenProfile: React.FC<CitizenProfileProps> = ({
   complaints,
   onViewSubmissions,
 }) => {
-  const { user, updateUserPreferences } = useAuth();
+  const { user, updateProfile } = useAuth();
   const prefs = user?.preferences || {};
 
   const [name, setName] = useState(user?.name || 'Arjun Sharma');
-  const [email, setEmail] = useState(user?.email || 'arjun.sharma@gmail.com');
-  const [phone, setPhone] = useState(prefs.phone || user?.phone || '9876543210');
+  const email = user?.email || 'arjun.sharma@gmail.com';
+  const cleanPhone = (prefs.phone || user?.phone || '9876543210').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+  const [phone, setPhone] = useState(cleanPhone);
   const [preferredLanguage, setPreferredLanguage] = useState<LanguageOption>(
     LANGUAGE_OPTIONS.includes(prefs.preferredLanguage as LanguageOption)
       ? (prefs.preferredLanguage as LanguageOption)
@@ -72,6 +73,27 @@ export const CitizenProfile: React.FC<CitizenProfileProps> = ({
   const [smsWhatsappAlerts, setSmsWhatsappAlerts] = useState(prefs.smsWhatsappAlerts ?? true);
   const [autoStripMetadata, setAutoStripMetadata] = useState(prefs.autoStripMetadata ?? true);
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+
+  useEffect(() => {
+    if (!user) return;
+    const p = user.preferences || {};
+    const lang = LANGUAGE_OPTIONS.includes(p.preferredLanguage as LanguageOption) ? p.preferredLanguage as LanguageOption : 'English';
+    setName(user.name);
+    setPhone((p.phone || user.phone || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, ''));
+    setPreferredLanguage(lang);
+    setLocation({
+      state: p.state || 'Punjab',
+      district: p.district || 'Ludhiana',
+      city: p.city || 'Ludhiana Municipal Corporation',
+      ward: p.ward || user.ward || 'Model Town',
+      pincode: p.pincode || '141002',
+      landmark: p.landmark || '',
+    });
+    setSmsWhatsappAlerts(p.smsWhatsappAlerts ?? true);
+    setAutoStripMetadata(p.autoStripMetadata ?? true);
+  }, [user]);
 
   const initials = name
     .split(' ')
@@ -90,29 +112,31 @@ export const CitizenProfile: React.FC<CitizenProfileProps> = ({
 
   const recentSubmissions = useMemo(() => complaints.slice(0, 4), [complaints]);
 
-  const handleSave = () => {
-    updateUserPreferences(
-      {
-        phone,
+  const handleSave = async () => {
+    setSaving(true);
+    setSaved(false);
+    setSaveError('');
+    try {
+      await updateProfile({
+        name: name.trim(),
+        phone: phone.trim() || null,
         preferredLanguage,
         state: location.state,
         district: location.district,
         city: location.city,
         ward: location.ward,
         pincode: location.pincode,
-        landmark: location.landmark,
+        landmark: location.landmark || '',
         smsWhatsappAlerts,
         autoStripMetadata,
-      },
-      {
-        name,
-        email,
-        ward: location.ward,
-        phone,
-      }
-    );
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
+      });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Profile could not be saved. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -142,13 +166,17 @@ export const CitizenProfile: React.FC<CitizenProfileProps> = ({
         <button
           type="button"
           onClick={handleSave}
+          disabled={saving}
+          aria-busy={saving}
           className={`h-9 px-4 rounded-lg text-sm font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
             saved
               ? 'bg-[#1E9E6A] text-white'
               : 'bg-[#1F4FE0] text-white hover:bg-[#1840B8]'
           }`}
         >
-          {saved ? (
+          {saving ? (
+            <span>Saving…</span>
+          ) : saved ? (
             <>
               <Check className="w-4 h-4" strokeWidth={1.75} />
               <span>Saved</span>
@@ -161,6 +189,8 @@ export const CitizenProfile: React.FC<CitizenProfileProps> = ({
           )}
         </button>
       </div>
+      {saved && <p role="status" aria-live="polite" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-[#147A54]">Profile saved successfully.</p>}
+      {saveError && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{saveError}</p>}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mt-4 items-start">
         <div className="lg:col-span-7">
@@ -186,7 +216,7 @@ export const CitizenProfile: React.FC<CitizenProfileProps> = ({
                 <input
                   type="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  readOnly
                   className="w-full rounded-lg border border-[#DDE3EA] bg-[#F5F7FA] px-3 py-2 text-sm text-[#0F1B2A] focus:bg-white focus:border-[#1F4FE0] focus:outline-none"
                 />
               </div>
