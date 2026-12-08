@@ -71,6 +71,39 @@ export interface ProfileInput {
   autoStripMetadata: boolean;
 }
 
+export type StaffRole = 'AUTHORITY' | 'WORKER' | 'ADMIN';
+
+export interface StaffRow {
+  id: string;
+  badgeId: string;
+  name: string;
+  email: string;
+  role: StaffRole;
+  department: string | null;
+  ward: string | null;
+  createdAt: string;
+}
+
+export interface StaffDirectoryData {
+  items: StaffRow[];
+  options: {
+    municipalities: { id: string; name: string }[];
+    departments: { id: string; name: string; municipalityId: string }[];
+    wards: { id: string; name: string; municipalityId: string }[];
+  };
+}
+
+export interface StaffCreateInput {
+  name: string;
+  email: string;
+  password: string;
+  role: StaffRole;
+  municipalityId?: string;
+  departmentId?: string;
+  wardId?: string;
+  phone?: string;
+}
+
 export interface ComplaintInput {
   title?: string;
   description: string;
@@ -259,6 +292,17 @@ export async function apiMe() {
 export async function apiUpdateProfile(input: ProfileInput) {
   return request<ApiUser>('/auth/profile', {
     method: 'PATCH',
+    body: JSON.stringify(input),
+  }, false);
+}
+
+export async function fetchStaffDirectory() {
+  return request<StaffDirectoryData>('/auth/staff');
+}
+
+export async function createStaffAccount(input: StaffCreateInput) {
+  return request<StaffRow>('/auth/staff', {
+    method: 'POST',
     body: JSON.stringify(input),
   }, false);
 }

@@ -9,6 +9,7 @@ import {
   Search,
   ShieldCheck,
   Users,
+  UserCog,
   Wrench,
   X,
 } from 'lucide-react';
@@ -31,6 +32,8 @@ import type {
 import { HitlInspectionDrawer } from '../components/authority/HitlInspectionDrawer';
 import { fetchAuthorityAnalytics, fetchAuthorityWorkers, fetchSlaAnalytics, fetchWardAnalytics, USE_MOCK_API } from '../services/api';
 import { CivicMediaImage } from '../components/common/CivicMediaImage';
+import { StaffDirectory } from '../components/authority/StaffDirectory';
+import { useAuth } from '../context/AuthContext';
 
 export interface AuthorityDashboardProps {
   complaints: CivicComplaint[];
@@ -121,7 +124,8 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
   selectedComplaintId,
   onSelectComplaint,
 }) => {
-  const [viewMode, setViewMode] = useState<'queue' | 'crews' | 'analytics'>('queue');
+  const { user } = useAuth();
+  const [viewMode, setViewMode] = useState<'queue' | 'crews' | 'analytics' | 'staff'>('queue');
   const [activeTab, setActiveTab] = useState<QueueTab>('needs_review');
   const [wardFilter, setWardFilter] = useState<string>('ALL');
   const [departmentFilter, setDepartmentFilter] = useState<Department | null>(null);
@@ -441,6 +445,14 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
               <BarChart3 className="w-3.5 h-3.5" strokeWidth={1.75} />
               <span>Department &amp; SLA Analytics</span>
             </button>
+            {(user?.role === 'authority' || user?.role === 'admin') && <button
+              type="button"
+              onClick={() => setViewMode('staff')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${viewMode === 'staff' ? 'bg-white text-[#0F1B2A] border border-[#DDE3EA]' : 'text-[#5B6B7C] hover:text-[#0F1B2A]'}`}
+            >
+              <UserCog className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <span>Staff &amp; Roles</span>
+            </button>}
           </div>
 
           <button
@@ -981,6 +993,8 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
           </div>
         </div>
       )}
+
+      {viewMode === 'staff' && user && <StaffDirectory role={user.role} />}
 
       <HitlInspectionDrawer
         complaint={selectedTicket}

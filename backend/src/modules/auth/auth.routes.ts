@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticate } from '../../middlewares/auth.js';
+import { authenticate, requireRole } from '../../middlewares/auth.js';
 import { authLimiter, otpRequestLimiter, otpVerifyLimiter } from '../../middlewares/rateLimits.js';
 import * as c from './auth.controller.js';
 
@@ -14,3 +14,5 @@ authRouter.post('/refresh', authLimiter, c.refresh);
 authRouter.post('/logout', authenticate, c.logout);
 authRouter.get('/me', authenticate, c.me);
 authRouter.patch('/profile', authenticate, c.updateProfile);
+authRouter.get('/staff', authenticate, requireRole('ADMIN', 'AUTHORITY'), c.staffList);
+authRouter.post('/staff', authenticate, requireRole('ADMIN', 'AUTHORITY'), authLimiter, c.staffCreate);

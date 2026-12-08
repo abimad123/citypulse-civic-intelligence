@@ -8,6 +8,7 @@ import {
   User,
   ShieldCheck,
   Wrench,
+  UserCog,
   X,
   ArrowRight,
 } from 'lucide-react';
@@ -107,6 +108,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       if (!email) return;
       setTab('signin');
       setSignInEmail(email);
+      setSignInPassword(import.meta.env.DEV ? import.meta.env.VITE_DEMO_PASSWORD || '' : '');
       setSignInErrors({});
       return;
     }
@@ -380,6 +382,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       badge: 'CREW-04',
       icon: <Wrench className="w-4 h-4 text-[#1F4FE0]" />,
     },
+    {
+      role: 'admin' as UserRole,
+      label: 'Admin',
+      sub: 'Staff and role administration',
+      badge: 'ADM-01',
+      icon: <UserCog className="w-4 h-4 text-[#1F4FE0]" />,
+    },
   ];
 
   return (
@@ -504,7 +513,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B6B7C] block">
                   {USE_MOCK_API ? 'Quick Demo Access (1-Click)' : 'Fill a seeded demo email'}
                 </span>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                   <button
                     type="button"
                     onClick={() => handleDemoLogin('citizen')}
@@ -525,6 +534,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     className="rounded-lg border border-[#E3E8EE] bg-white py-1.5 text-center text-xs font-semibold text-[#0F1B2A] hover:border-[#1F4FE0]"
                   >
                     Crew
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDemoLogin('admin')}
+                    className="rounded-lg border border-[#E3E8EE] bg-white py-1.5 text-center text-xs font-semibold text-[#0F1B2A] hover:border-[#1F4FE0]"
+                  >
+                    Admin
                   </button>
                 </div>
               </div>}

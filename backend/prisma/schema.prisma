@@ -183,6 +183,7 @@ model User {
   name         String
   email        String        @unique
   passwordHash String
+  emailVerified Boolean       @default(true)
   role         UserRole      @default(CITIZEN)
   status       AccountStatus @default(ACTIVE)
   badgeId      String        @unique

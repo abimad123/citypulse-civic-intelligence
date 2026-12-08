@@ -8,6 +8,30 @@ export const passwordSchema = z
   .regex(/[A-Za-z]/, 'Password must contain a letter')
   .regex(/[0-9]/, 'Password must contain a digit');
 
+export const staffCreateSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  email: z.string().trim().toLowerCase().email().max(254),
+  password: passwordSchema,
+  role: z.enum(['AUTHORITY', 'WORKER', 'ADMIN']),
+  municipalityId: z.string().uuid().optional(),
+  departmentId: z.string().uuid().optional(),
+  wardId: z.string().uuid().optional(),
+  phone: z.string().trim().regex(/^[6-9]\d{9}$/, 'Indian 10-digit mobile number expected').optional(),
+}).strict().superRefine((v, ctx) => {
+  if (v.role !== 'ADMIN' && !v.municipalityId) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['municipalityId'], message: 'Municipality is required for Authority and Worker accounts' });
+  }
+  if (v.role !== 'ADMIN' && !v.departmentId) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['departmentId'], message: 'Department is required for Authority and Worker accounts' });
+  }
+  if (v.role !== 'ADMIN' && !v.wardId) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['wardId'], message: 'Ward is required for Authority and Worker accounts' });
+  }
+  if (v.role === 'ADMIN' && (v.departmentId || v.wardId) && !v.municipalityId) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['municipalityId'], message: 'Municipality is required when assigning an Admin scope' });
+  }
+});
+
 export const registerSchema = z
   .object({
     name: z.string().trim().min(2).max(100),

@@ -3,7 +3,7 @@ import { parse } from '../../middlewares/validate.js';
 import { principal } from '../../middlewares/auth.js';
 import { created, ok } from '../../utils/http.js';
 import * as auth from './auth.service.js';
-import { forgotPasswordSchema, loginSchema, logoutSchema, parseRegisterInitiate, refreshSchema, registerSchema, registerVerifySchema, resetPasswordSchema } from './auth.schemas.js';
+import { forgotPasswordSchema, loginSchema, logoutSchema, parseRegisterInitiate, refreshSchema, registerSchema, registerVerifySchema, resetPasswordSchema, staffCreateSchema } from './auth.schemas.js';
 import { getMe } from '../users/user.service.js';
 import { env } from '../../config/env.js';
 import { AppError } from '../../utils/errors.js';
@@ -66,4 +66,12 @@ export async function me(req: Request, res: Response) {
 
 export async function updateProfile(req: Request, res: Response) {
   ok(res, await users.updateProfile(principal(req).userId, parse(users.profileSchema, req.body)));
+}
+
+export async function staffList(req: Request, res: Response) {
+  ok(res, await auth.listStaff(principal(req)));
+}
+
+export async function staffCreate(req: Request, res: Response) {
+  ok(res, await auth.createStaff(principal(req), parse(staffCreateSchema, req.body)));
 }

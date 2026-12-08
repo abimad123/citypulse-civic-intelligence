@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { prisma } from '../../db/prisma.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { User } from '../../generated/prisma/client.js';
+import type { UserRole } from '../../generated/prisma/enums.js';
 import { AppError, conflict, unauthenticated } from '../../utils/errors.js';
 import { burnPasswordCheck, hashPassword, verifyPassword } from './password.js';
 import { hashRefreshToken, newRefreshToken, signAccessToken } from './tokens.js';
@@ -10,7 +11,8 @@ import { sendOtpEmail, sendPasswordResetEmail } from '../../integrations/email/e
 import { logger } from '../../utils/logger.js';
 import { hasOtpAttemptsRemaining, hashOtp, isOtpExpired, nextOtpFailure, verifyOtp } from './password-reset-otp.js';
 import type { z } from 'zod';
-import type { registerInitiateSchema } from './auth.schemas.js';
+import type { registerInitiateSchema, staffCreateSchema } from './auth.schemas.js';
+import type { AuthPrincipal } from '../../types/auth.js';
 
 export interface ClientInfo {
   userAgent?: string | undefined;
@@ -26,6 +28,142 @@ export interface SessionTokens {
 }
 
 type RegistrationInput = z.infer<typeof registerInitiateSchema>;
+type StaffInput = z.infer<typeof staffCreateSchema>;
+
+export async function listStaff(p: AuthPrincipal) {
+  const grants = p.role === 'AUTHORITY'
+    ? await prisma.staffAssignment.findMany({ where: { userId: p.userId, isActive: true }, select: { municipalityId: true, departmentId: true, wardId: true } })
+    : [];
+  const mids = [...new Set(grants.map((g) => g.municipalityId))];
+  if (p.role === 'AUTHORITY' && !mids.length) throw new AppError(403, 'FORBIDDEN', 'No municipal staff scope is assigned to this account');
+  const scope = p.role === 'ADMIN' ? undefined : mids;
+  const where = {
+    role: { in: ['AUTHORITY', 'WORKER', 'ADMIN'] as UserRole[] },
+    ...(scope ? { staffAssignments: { some: { isActive: true, municipalityId: { in: scope } } } } : {}),
+  };
+  const [rows, municipalities] = await Promise.all([
+    prisma.user.findMany({
+      where,
+      orderBy: [{ role: 'asc' }, { name: 'asc' }],
+      include: {
+        staffAssignments: {
+          where: { isActive: true, ...(scope ? { municipalityId: { in: scope } } : {}) },
+          include: { department: true, ward: true, municipality: true },
+        },
+      },
+    }),
+    prisma.municipality.findMany({
+      where: { isActive: true, ...(scope ? { id: { in: scope } } : {}) },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    }),
+  ]);
+  const midsForOptions = municipalities.map((m) => m.id);
+  const [departments, wards] = await Promise.all([
+    prisma.department.findMany({ where: { isActive: true, municipalityId: { in: midsForOptions } }, select: { id: true, name: true, municipalityId: true }, orderBy: { name: 'asc' } }),
+    prisma.ward.findMany({ where: { isActive: true, municipalityId: { in: midsForOptions } }, select: { id: true, name: true, municipalityId: true }, orderBy: { name: 'asc' } }),
+  ]);
+  return {
+    items: rows.map((u) => ({
+      id: u.id,
+      badgeId: u.badgeId,
+      name: u.name,
+      email: u.email,
+      role: u.role,
+      department: [...new Set(u.staffAssignments.map((a) => a.department?.name).filter(Boolean))].join(', ') || null,
+      ward: [...new Set(u.staffAssignments.map((a) => a.ward?.name).filter(Boolean))].join(', ') || null,
+      createdAt: u.createdAt.toISOString(),
+    })),
+    options: { municipalities, departments, wards },
+  };
+}
+
+async function newStaffBadge(role: UserRole) {
+  const prefix = role === 'AUTHORITY' ? 'MC-OFF' : role === 'WORKER' ? 'CREW' : 'ADM';
+  for (let i = 0; i < 10; i++) {
+    const badgeId = `${prefix}-${randomInt(10_000, 99_999)}`;
+    const exists = await prisma.user.findUnique({ where: { badgeId }, select: { id: true } });
+    if (!exists) return badgeId;
+  }
+  throw new AppError(503, 'SERVICE_UNAVAILABLE', 'Could not allocate a staff badge id, please retry');
+}
+
+export async function createStaff(p: AuthPrincipal, input: StaffInput) {
+  if (input.role === 'ADMIN' && p.role !== 'ADMIN') {
+    throw new AppError(403, 'FORBIDDEN', 'Only an Admin can provision another Admin account');
+  }
+  const grants = p.role === 'AUTHORITY'
+    ? await prisma.staffAssignment.findMany({ where: { userId: p.userId, isActive: true }, select: { municipalityId: true, departmentId: true, wardId: true } })
+    : [];
+  const mids = [...new Set(grants.map((g) => g.municipalityId))];
+  if (p.role === 'AUTHORITY' && !mids.length) throw new AppError(403, 'FORBIDDEN', 'No municipal staff scope is assigned to this account');
+  const municipalityId = input.municipalityId ?? (p.role === 'AUTHORITY' ? mids[0] : undefined);
+  if (p.role === 'AUTHORITY' && municipalityId && !mids.includes(municipalityId)) {
+    throw new AppError(403, 'FORBIDDEN', 'You can only provision accounts in your assigned municipality');
+  }
+  if (input.role !== 'ADMIN' && !municipalityId) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Municipality is required for Authority and Worker accounts');
+  }
+  const [department, ward] = await Promise.all([
+    input.departmentId && municipalityId
+      ? prisma.department.findFirst({ where: { id: input.departmentId, municipalityId, isActive: true } })
+      : null,
+    input.wardId && municipalityId
+      ? prisma.ward.findFirst({ where: { id: input.wardId, municipalityId, isActive: true } })
+      : null,
+  ]);
+  if (input.departmentId && !department) throw new AppError(400, 'VALIDATION_ERROR', 'Department does not belong to the selected municipality');
+  if (input.wardId && !ward) throw new AppError(400, 'VALIDATION_ERROR', 'Ward does not belong to the selected municipality');
+  if (p.role === 'AUTHORITY' && department && ward && !grants.some((g) =>
+    g.municipalityId === municipalityId &&
+    (!g.departmentId || g.departmentId === department.id) &&
+    (!g.wardId || g.wardId === ward.id)
+  )) {
+    throw new AppError(403, 'FORBIDDEN', 'Department or ward is outside your assigned scope');
+  }
+  const passwordHash = await hashPassword(input.password);
+  const badgeId = await newStaffBadge(input.role);
+  try {
+    const user = await prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          name: input.name,
+          email: input.email,
+          passwordHash,
+          emailVerified: true,
+          role: input.role,
+          badgeId,
+          ...(input.phone ? { phone: `+91${input.phone}` } : {}),
+          ...(municipalityId ? {
+            staffAssignments: {
+              create: {
+                municipalityId,
+                departmentId: department?.id ?? null,
+                wardId: ward?.id ?? null,
+              },
+            },
+          } : {}),
+        },
+      });
+      return created;
+    });
+    return {
+      id: user.id,
+      badgeId: user.badgeId,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      department: department?.name ?? null,
+      ward: ward?.name ?? null,
+      createdAt: user.createdAt.toISOString(),
+    };
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      throw conflict('An account with this email or badge already exists');
+    }
+    throw err;
+  }
+}
 
 async function issueSession(
   user: Pick<User, 'id' | 'role'>,
@@ -85,6 +223,7 @@ export async function registerCitizen(
         name: input.name,
         email: input.email,
         passwordHash,
+        emailVerified: true,
         role: 'CITIZEN',
         badgeId,
         phone: input.phone,
@@ -185,6 +324,7 @@ export async function verifyCitizenRegistration(email: string, code: string, cli
           name: payload.fullName,
           email,
           passwordHash: payload.passwordHash,
+          emailVerified: true,
           role: 'CITIZEN',
           badgeId,
           phone: payload.phone,

@@ -46,6 +46,14 @@ export const DEMO_ACCOUNTS: Partial<Record<UserRole, AuthUser>> = {
     ward: 'Model Town & Sarabha Nagar',
     phone: '9815098765',
   },
+  admin: {
+    id: 'usr-admin-01',
+    name: 'CityPulse Admin',
+    email: 'admin@citypulse-demo.example.com',
+    role: 'admin',
+    badgeId: 'ADM-01',
+    ward: 'All Wards',
+  },
 };
 
 const fromApi = (u: ApiUser): AuthUser => ({
