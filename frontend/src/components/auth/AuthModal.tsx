@@ -108,7 +108,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       if (!email) return;
       setTab('signin');
       setSignInEmail(email);
-      setSignInPassword(import.meta.env.DEV ? import.meta.env.VITE_DEMO_PASSWORD || '' : '');
+      setSignInPassword(import.meta.env.VITE_DEMO_PASSWORD || '');
       setSignInErrors({});
       return;
     }
@@ -463,7 +463,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         <p className="text-xs font-semibold text-[#0F1B2A] truncate">
                           {item.label}
                         </p>
-                        <p className="text-[10px] text-[#7A8999] truncate">{USE_MOCK_API ? item.sub : 'Fill seeded email'}</p>
+                        <p className="text-[10px] text-[#7A8999] truncate">{USE_MOCK_API ? item.sub : import.meta.env.VITE_DEMO_PASSWORD ? 'Fill demo credentials' : 'Fill seeded email'}</p>
                       </div>
                     </div>
                     <span className="cp-mono text-[10px] text-[#5B6B7C] group-hover:text-[#1F4FE0] font-medium shrink-0">
