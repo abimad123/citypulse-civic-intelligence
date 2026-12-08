@@ -2,10 +2,8 @@
 
 import argparse
 from collections import Counter
-from io import BytesIO
 import json
 from pathlib import Path
-from zipfile import ZipFile
 
 from PIL import Image, ImageOps
 import torch
@@ -14,24 +12,21 @@ from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms as T
 from torchvision.models import EfficientNet_V2_S_Weights, efficientnet_v2_s
 
-from .dataset import LABELS, build_manifest
+from .dataset import LABELS, build_manifest, dataset_root
 
 
 class ComplaintPhotos(Dataset):
     def __init__(self, root, rows, transform):
-        self.root = root
+        self.root = dataset_root(root)
         self.rows = rows
         self.transform = transform
-        self.archives = {}
 
     def __len__(self):
         return len(self.rows)
 
     def __getitem__(self, index):
-        _, archive, member, label = self.rows[index]
-        if archive not in self.archives:
-            self.archives[archive] = ZipFile(self.root / archive)
-        with Image.open(BytesIO(self.archives[archive].read(member))) as photo:
+        _, source, member, label = self.rows[index]
+        with Image.open(self.root / source / member) as photo:
             image = ImageOps.exif_transpose(photo).convert("RGB")
         return self.transform(image), label
 
@@ -60,7 +55,7 @@ def main():
     parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=12)
     parser.add_argument("--workers", type=int, default=2)
-    parser.add_argument("--output", type=Path, default=Path("data/raw/citypulse-vision.pt"))
+    parser.add_argument("--output", type=Path, default=Path("data/raw/citypulse-vision-kaggle.pt"))
     args = parser.parse_args()
     if args.epochs < 1 or args.batch_size < 1 or args.workers < 0:
         parser.error("Use positive epochs and batch size and nonnegative workers.")

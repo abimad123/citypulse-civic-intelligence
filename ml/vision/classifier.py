@@ -8,12 +8,10 @@ import torch
 from torchvision.models import EfficientNet_V2_S_Weights, efficientnet_v2_s
 
 
-DEFAULT_CHECKPOINT = Path(__file__).resolve().parents[1] / 'weights' / 'citypulse-vision.pt'
-
-
 class PhotoClassifier:
-    def __init__(self, checkpoint=DEFAULT_CHECKPOINT, device="cpu"):
+    def __init__(self, checkpoint=None, device="cpu"):
         self.device = torch.device(device)
+        checkpoint = checkpoint or Path(__file__).resolve().parents[1] / "weights" / "efficientnet.pt"
         saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
         self.labels = tuple(saved["labels"])
         size = saved["image_size"]
@@ -34,7 +32,7 @@ class PhotoClassifier:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("photo", type=Path)
-    parser.add_argument("--checkpoint", type=Path, default=DEFAULT_CHECKPOINT)
+    parser.add_argument("--checkpoint", type=Path)
     args = parser.parse_args()
     classifier = PhotoClassifier(args.checkpoint)
     with Image.open(args.photo) as photo:

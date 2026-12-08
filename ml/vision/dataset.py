@@ -1,17 +1,30 @@
-"""Select image-level complaint labels from the original CityPulse archives."""
+"""Select image-level complaint labels from the extracted CityPulse datasets."""
 
 import argparse
 import csv
 import hashlib
 import io
 import json
+import os
 import re
 from collections import Counter, defaultdict
 from pathlib import Path, PurePosixPath
 from random import Random
-from zipfile import ZipFile
 
 LABELS = ("Pothole", "Garbage", "Streetlight", "Water leakage", "Drainage")
+
+
+def dataset_root(path):
+    path = Path(path).resolve()
+    if os.name == "nt":
+        # The pipe-leak export includes filenames beyond the legacy Windows path limit.
+        absolute = str(path)
+        if absolute.startswith("\\\\?\\"):
+            return path
+        if absolute.startswith("\\\\"):
+            return Path("\\\\?\\UNC\\" + absolute[2:])
+        return Path("\\\\?\\" + absolute)
+    return path
 
 
 def partition(groups):
@@ -23,33 +36,46 @@ def partition(groups):
         yield from ((split, member) for member in groups[key])
 
 
-def potholes(archive):
-    splits = {"training": "train", "validation": "validation", "testing": "test"}
-    for member in archive.namelist():
+def potholes(folder):
+    splits = {"train": "train", "val": "validation"}
+    members = {"test": [], "validation": [], "train": []}
+    for member in (path.relative_to(folder).as_posix() for path in folder.rglob('*') if path.is_file()):
         parts = member.split("/")
-        if len(parts) == 4 and parts[2] == "rgb" and member.lower().endswith(".png"):
-            yield splits[parts[1]], member
+        if parts[0] != "Dataset" or not member.lower().endswith(".jpg"):
+            continue
+        if len(parts) == 4 and parts[1] in splits and parts[2] == "Pothole":
+            members[splits[parts[1]]].append(member)
+        elif len(parts) == 3 and parts[1] == "test" and re.fullmatch(r"pothole\d+\.jpg", parts[2], re.IGNORECASE):
+            members["test"].append(member)
+    # Reserve holdout images first when the folder repeats them in other splits.
+    seen = set()
+    for split, images in members.items():
+        for member in sorted(images):
+            digest = hashlib.sha256((folder / member).read_bytes()).digest()
+            if digest not in seen:
+                seen.add(digest)
+                yield split, member
 
 
-def garbage(archive):
+def garbage(folder):
     groups = defaultdict(list)
-    annotation = next(name for name in archive.namelist() if name.endswith("/garbage-queried-images.csv"))
+    annotation = next(name for name in (path.relative_to(folder).as_posix() for path in folder.rglob('*') if path.is_file()) if name.endswith("/garbage-queried-images.csv"))
     members = {
         PurePosixPath(name).name: name
-        for name in archive.namelist()
+        for name in (path.relative_to(folder).as_posix() for path in folder.rglob('*') if path.is_file())
         if "/garbage-queried-images/" in name and not name.endswith("/")
     }
-    for row in csv.DictReader(io.StringIO(archive.read(annotation).decode("utf-8-sig"))):
+    for row in csv.DictReader(io.StringIO((folder / annotation).read_text(encoding="utf-8-sig"))):
         if row["label"] == "1" and row["image"] in members:
             groups[row["image"]].append(members[row["image"]])
     return partition(groups)
 
 
-def coco(archive, target):
+def coco(folder, target):
     groups = defaultdict(list)
     positive = set()
     for split in ("train", "valid", "test"):
-        data = json.loads(archive.read(f"{split}/_annotations.coco.json"))
+        data = json.loads((folder / split / "_annotations.coco.json").read_text(encoding="utf-8"))
         category = next(item["id"] for item in data["categories"] if item["name"] == target)
         ids = {item["image_id"] for item in data["annotations"] if item["category_id"] == category}
         for image in data["images"]:
@@ -69,19 +95,22 @@ def coco(archive, target):
 
 
 def build_manifest(root):
+    root = dataset_root(root)
     sources = (
-        ("Pothole-600.zip", potholes),
-        ("SpotGarbage-GINI.zip", garbage),
-        ("fault-street-lights.zip", lambda archive: coco(archive, "Lights-off")),
-        ("pipe-leak.zip", lambda archive: coco(archive, "leak")),
-        ("drain-good.zip", lambda archive: coco(archive, "blocked")),
+        ("kaggle-potholes", potholes),
+        ("SpotGarbage-GINI", garbage),
+        ("fault-street-lights", lambda folder: coco(folder, "Lights-off")),
+        ("pipe-leak", lambda folder: coco(folder, "leak")),
+        ("drain-good", lambda folder: coco(folder, "blocked")),
     )
     by_digest = defaultdict(list)
     for label, (filename, select) in enumerate(sources):
-        with ZipFile(root / filename) as archive:
-            for split, member in sorted(set(select(archive))):
-                digest = hashlib.sha256(archive.read(member)).digest()
-                by_digest[digest].append((split, filename, member, label))
+        folder = root / filename
+        if not folder.is_dir():
+            raise FileNotFoundError(f"Missing dataset folder: {folder}")
+        for split, member in sorted(set(select(folder))):
+            digest = hashlib.sha256((folder / member).read_bytes()).digest()
+            by_digest[digest].append((split, filename, member, label))
     # Exclude duplicates that would cross split boundaries or have conflicting labels.
     return [rows[0] for rows in by_digest.values() if len({(row[0], row[3]) for row in rows}) == 1]
 
@@ -89,7 +118,7 @@ def build_manifest(root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=Path("data/raw"))
-    parser.add_argument("--output", type=Path, default=Path("data/raw/citypulse-vision.json"))
+    parser.add_argument("--output", type=Path, default=Path("data/raw/citypulse-vision-kaggle.json"))
     args = parser.parse_args()
     rows = build_manifest(args.data)
     args.output.parent.mkdir(parents=True, exist_ok=True)
