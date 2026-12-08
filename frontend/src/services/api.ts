@@ -9,8 +9,11 @@ import type {
 import { MOCK_COMPLAINTS } from '../data/mockComplaints';
 
 const flag = import.meta.env.VITE_USE_MOCK_API;
-export const USE_MOCK_API = flag === undefined ? true : flag === 'true';
-export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:4000/api/v1').replace(/\/$/, '');
+const rawBase = import.meta.env.VITE_API_BASE_URL?.trim() || import.meta.env.VITE_API_URL?.trim();
+const forceLive = import.meta.env.PROD || Boolean(rawBase);
+const base = (rawBase || 'http://localhost:4000').replace(/(?:\/api\/v1)+\/?$/i, '').replace(/\/+$/, '');
+export const USE_MOCK_API = !forceLive && (flag === undefined || flag === 'true');
+export const API_BASE_URL = `${base}/api/v1`;
 const API_ORIGIN = new URL(API_BASE_URL).origin;
 const AT = 'citypulse_access_token';
 const RT = 'citypulse_refresh_token';
@@ -168,7 +171,7 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
   try {
     res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
   } catch {
-    throw new Error('CityPulse API is unavailable. Check the backend URL and try again.');
+    throw new Error(`CityPulse API is unreachable at ${API_BASE_URL}. Check VITE_API_BASE_URL, backend availability, and CORS settings.`);
   }
   if (res.status === 401 && retry && await refreshAccess()) return request<T>(path, init, false);
   const raw = await res.json().catch(() => null) as { data?: T; error?: { message?: string }; message?: string } | null;

@@ -1,40 +1,35 @@
 # CityPulse image classification
 
-EfficientNetV2-S suggests one of five categories for a complaint photo. The trained checkpoint is bundled at `ml/weights/citypulse-vision.pt`.
+EfficientNetV2-S suggests one of five civic categories for a complaint photo. The source checkpoint is `ml/weights/citypulse-vision.pt`; the HTTP runtime uses an exported ONNX model.
 
-## Inference
+## Export and verification
 
-From the repository root:
+Install the export dependencies and convert the checkpoint once:
 
 ```sh
-python -m pip install -r ml/requirements.txt
-python -m ml.vision.classifier path/to/photo.jpg
+python -m pip install -r ml/requirements-export.txt
+python -m ml.export_onnx
 ```
 
-For backend integration, create a single `PhotoClassifier` instance and reuse it across requests:
+The exporter writes `ml/weights/model.onnx` and `ml/weights/labels.json`, then compares eight deterministic sample predictions with PyTorch. It stops if any predicted class differs. The Docker build performs this export in a separate build stage, so the final image has no PyTorch or Torchvision installation.
 
-```python
-from PIL import Image
-from ml.vision.classifier import PhotoClassifier
+## Local API
 
-classifier = PhotoClassifier()
-with Image.open(uploaded_file) as photo:
-    label, score = classifier.predict(photo)
-```
-
-### Local backend bridge
-
-The backend can call the bundled photo model through the small standard-library HTTP bridge:
+Install the runtime dependencies and start the API from the repository root:
 
 ```sh
 python -m pip install -r ml/requirements.txt
 python -m ml.service
 ```
 
-It listens on `127.0.0.1:8001` and implements the backend `POST /v1/classify` contract. Set `AI_PROVIDER=http`, `AI_SERVICE_URL=http://127.0.0.1:8001`, and an optional matching `AI_SERVICE_API_KEY` in `backend/.env`. The bridge requires an image, classifies only the first report photo, and always requests human review. It does not infer report text or produce a repair similarity score. Its confidence is the classifier's uncalibrated output, not a calibrated probability.
+The API reads `PORT` first, then `CITYPULSE_ML_PORT` (default `8000`), listens on `0.0.0.0`, exposes `GET /health`, and implements `POST /v1/classify`. Set `AI_SERVICE_API_KEY` to require a key. Requests may use `X-API-Key`; the backend's existing `Authorization: Bearer` header is accepted too. Configure matching `AI_SERVICE_API_KEY` values for the backend and ML service.
 
-The score is an uncalibrated model output. The internal test score was 352/353 across four categories. Streetlight still needs independent evaluation.
+For local backend integration, set `AI_PROVIDER=http`, `AI_SERVICE_URL=http://127.0.0.1:8001`, and the shared key in `backend/.env`. The API returns image classification and always recommends human review. It does not infer report text or produce repair similarity scores. Confidence is the model softmax score and has not been calibrated.
+
+## Docker
+
+Build from the repository root with `docker build -f ml/Dockerfile -t citypulse-ml .`. The multi-stage build exports the checkpoint in a Torch-enabled stage and installs only FastAPI, Uvicorn, ONNX Runtime, NumPy, and Pillow into the final image. When run in the existing Compose stack, the backend reaches it at `http://ml:8001`.
 
 ## Training
 
-`python -m ml.vision.train --data path/to/archives` fine-tunes the model using a CUDA-enabled PyTorch installation and the five source ZIPs listed in `ml/vision/dataset.py`. Inference uses the bundled checkpoint and needs only Pillow, PyTorch, and Torchvision.
+Training remains in `ml/vision/train.py` and requires a CUDA-enabled PyTorch/Torchvision environment and the source photo archives listed in `ml/vision/dataset.py`. The runtime dependencies are intentionally separate from the heavier export/training dependencies.
