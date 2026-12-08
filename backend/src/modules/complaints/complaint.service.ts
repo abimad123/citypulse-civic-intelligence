@@ -6,6 +6,7 @@ import type { ComplaintCategory, ComplaintStage, MediaKind } from '../../generat
 import { CATEGORY_LABELS, OPEN_STAGES, STAGE_GROUPS } from '../../domain/labels.js';
 import type { AuthPrincipal } from '../../types/auth.js';
 import { AppError, forbidden, notFound } from '../../utils/errors.js';
+import { logger } from '../../utils/logger.js';
 import { aiProvider } from '../../integrations/ai/index.js';
 import { fuseCivicEvidence, interpretOutcome, type InterpretedTriage } from '../triage/triage.interpret.js';
 import { assessPriority } from '../priority/priority.engine.js';
@@ -87,12 +88,14 @@ export function chooseWorkingCategory(
   reported: ComplaintCategory | undefined,
 ): {
   category: ComplaintCategory;
-  source: 'model' | 'fixture' | 'citizen' | 'none';
+  source: 'model' | 'fixture' | 'text' | 'citizen' | 'none';
 } {
   if (t.status === 'SUCCEEDED' && t.predictedCategory)
     return { category: t.predictedCategory, source: 'model' };
   if (t.status === 'FIXTURE' && t.predictedCategory && t.predictedCategory !== 'UNKNOWN')
     return { category: t.predictedCategory, source: 'fixture' };
+  if (t.status === 'FAILED' && t.textCategory && t.predictedCategory)
+    return { category: t.predictedCategory, source: 'text' };
   if (reported) return { category: reported, source: 'citizen' };
   return { category: 'UNKNOWN', source: 'none' };
 }
@@ -119,6 +122,12 @@ export async function createComplaint(
         ? { mimeType: firstPhoto.mimeType, base64: firstPhoto.buffer.toString('base64') }
         : undefined,
   });
+  if (outcome.kind === 'failure') {
+    logger.warn(
+      { provider: provider.name, complaintReference: complaintId, error: outcome.error, durationMs: outcome.durationMs },
+      'AI inference unavailable; applying deterministic complaint fallback',
+    );
+  }
   const triage = fuseCivicEvidence(interpretOutcome(provider.name, outcome, env.AI_LOW_CONFIDENCE_THRESHOLD), {
     title: input.title,
     description: input.description,

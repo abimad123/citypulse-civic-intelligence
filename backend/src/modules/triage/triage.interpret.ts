@@ -125,13 +125,30 @@ export function fuseCivicEvidence(
   t: InterpretedTriage,
   text: { title?: string | undefined; description: string; reported?: ComplaintCategory | undefined },
 ): InterpretedTriage {
-  if (t.status !== 'SUCCEEDED') return t;
   const src = `${text.title ?? ''} ${text.description}`.toLocaleLowerCase();
   const hits = Object.entries(cues).map(([category, words]) => ({
     category: category as Exclude<ComplaintCategory, 'UNKNOWN'>,
     count: words.filter((word) => src.includes(word)).length,
   })).sort((a, b) => b.count - a.count);
   const top = hits[0];
+  const urgencyTerms = ['urgent', 'danger', 'accident', 'injury', 'hospital', 'school', 'blocked', 'overflow', 'unsafe', 'emergency', 'खतरा', 'ਹਾਦਸਾ'];
+  const textUrgency = Math.min(0.99, Math.max(0.35, 0.42 + urgencyTerms.filter((word) => src.includes(word)).length * 0.13 + (text.reported ? 0.08 : 0)));
+  if (t.status === 'FAILED') {
+    const count = top?.count ?? 0;
+    const fallbackCategory = count ? top?.category ?? null : null;
+    if (!fallbackCategory) return t;
+    const textConfidence = Math.min(0.96, 0.7 + Math.min(count, 3) * 0.08);
+    return {
+      ...t,
+      predictedCategory: fallbackCategory,
+      textCategory: fallbackCategory,
+      textConfidence,
+      fusionScore: textConfidence,
+      reviewReasons: [...new Set([...t.reviewReasons, 'DETERMINISTIC_TEXT_FALLBACK'])],
+      rawResponse: { fallback: 'deterministic-text', textUrgency, overallScore: textConfidence },
+    };
+  }
+  if (t.status !== 'SUCCEEDED') return t;
   const textCategory = top?.count ? top.category : text.reported && text.reported !== 'UNKNOWN' ? text.reported : null;
   const textConfidence = textCategory ? Math.min(0.96, 0.7 + Math.min(top?.count ?? 0, 3) * 0.08) : t.textConfidence ?? 0.35;
   const imgCat = t.imageCategory;
@@ -142,8 +159,6 @@ export function fuseCivicEvidence(
   const overallScore = useText
     ? Math.max(0.5, Math.min(0.99, textConfidence * 0.72 + (imgConf ?? 0) * 0.28))
     : t.fusionScore ?? (imgConf != null ? (imgConf + textConfidence) / 2 : textConfidence);
-  const urgencyTerms = ['urgent', 'danger', 'accident', 'injury', 'hospital', 'school', 'blocked', 'overflow', 'unsafe', 'emergency', 'खतरा', 'ਹਾਦਸਾ'];
-  const textUrgency = Math.min(0.99, Math.max(0.35, 0.42 + urgencyTerms.filter((word) => src.includes(word)).length * 0.13 + (text.reported ? 0.08 : 0)));
   const metadata = {
     source: t.rawResponse,
     fusion: { textCategory, textConfidence, imageCategory: imgCat, imageConfidence: imgConf, conflict, selectedBy: useText ? 'text-and-citizen-evidence' : 'model' },

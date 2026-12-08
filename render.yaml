@@ -1,0 +1,66 @@
+services:
+  - type: web
+    name: citypulse-backend
+    runtime: node
+    rootDir: backend
+    buildCommand: npm ci && npm run build
+    preDeployCommand: npm run db:deploy
+    startCommand: npm start
+    healthCheckPath: /api/v1/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: API_VERSION
+        value: v1
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_DATABASE_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        sync: false
+      - key: JWT_REFRESH_SECRET
+        sync: false
+      - key: MEDIA_URL_SECRET
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: STORAGE_PROVIDER
+        value: supabase
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: citypulse-evidence
+      - key: EMAIL_PROVIDER
+        value: resend
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: AI_PROVIDER
+        value: http
+      - key: AI_SERVICE_URL
+        sync: false
+      - key: AI_SERVICE_API_KEY
+        sync: false
+      - key: AI_REQUEST_TIMEOUT_MS
+        value: "30000"
+      - key: AI_MAX_RETRIES
+        value: "1"
+
+  - type: web
+    name: citypulse-ml
+    runtime: docker
+    dockerContext: .
+    dockerfilePath: ./ml/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: CITYPULSE_ML_HOST
+        value: 0.0.0.0
+      - key: CITYPULSE_ML_PORT
+        value: "10000"
+      - key: AI_SERVICE_API_KEY
+        sync: false
