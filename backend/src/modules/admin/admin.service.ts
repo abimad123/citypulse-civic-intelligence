@@ -240,8 +240,19 @@ export async function deactivateStaffAssignment(id: string) {
 }
 
 export const listMunicipalities = () => prisma.municipality.findMany({ orderBy: { name: 'asc' } });
-export const createMunicipality = (d: z.infer<typeof municipalitySchema>) =>
-  prisma.municipality.create({ data: d });
+export async function createMunicipality(d: z.infer<typeof municipalitySchema>) {
+  return prisma.$transaction(async (tx) => {
+    const municipality = await tx.municipality.create({ data: d });
+    await tx.department.createMany({ data: [
+      { municipalityId: municipality.id, code: 'ROADS_PUBLIC_WORKS', name: 'Roads & Public Works' },
+      { municipalityId: municipality.id, code: 'SANITATION_SOLID_WASTE', name: 'Sanitation & Solid Waste' },
+      { municipalityId: municipality.id, code: 'ELECTRICAL_STREET_LIGHTING', name: 'Electrical & Street Lighting' },
+      { municipalityId: municipality.id, code: 'WATER_SUPPLY_PIPELINES', name: 'Water Supply & Pipelines' },
+      { municipalityId: municipality.id, code: 'DRAINAGE_SEWERAGE', name: 'Drainage & Sewerage' },
+    ] });
+    return municipality;
+  });
+}
 export const listDepartments = (municipalityId?: string) =>
   prisma.department.findMany({ where: municipalityId ? { municipalityId } : {}, orderBy: { name: 'asc' } });
 export async function createDepartment(d: z.infer<typeof departmentSchema>) {

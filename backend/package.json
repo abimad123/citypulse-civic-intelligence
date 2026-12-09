@@ -28,6 +28,7 @@
     "db:reset": "prisma migrate reset --force",
     "db:studio": "prisma studio",
     "secrets:generate": "node scripts/generate-secrets.mjs",
+    "push:keys": "web-push generate-vapid-keys",
     "postinstall": "prisma generate"
   },
   "dependencies": {
@@ -46,6 +47,7 @@
     "pino-http": "^10.5.0",
     "sharp": "0.35.5",
     "swagger-ui-express": "^5.0.1",
+    "web-push": "^4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -58,6 +60,7 @@
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "@types/swagger-ui-express": "^4.1.8",
+    "@types/web-push": "^3.6.4",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.9",
     "globals": "^17.15.0",

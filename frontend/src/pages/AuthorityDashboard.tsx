@@ -30,10 +30,11 @@ import type {
   TicketStage,
 } from '../types/civic';
 import { HitlInspectionDrawer } from '../components/authority/HitlInspectionDrawer';
-import { fetchAuthorityAnalytics, fetchAuthorityWorkers, fetchSlaAnalytics, fetchWardAnalytics, USE_MOCK_API } from '../services/api';
+import { fetchAuthorityAnalytics, fetchAuthorityWorkers, fetchComplaintDetail, fetchSlaAnalytics, fetchWardAnalytics, USE_MOCK_API } from '../services/api';
 import { CivicMediaImage } from '../components/common/CivicMediaImage';
 import { StaffDirectory } from '../components/authority/StaffDirectory';
 import { useAuth } from '../context/AuthContext';
+import { useSearchParams } from 'react-router-dom';
 
 export interface AuthorityDashboardProps {
   complaints: CivicComplaint[];
@@ -44,7 +45,7 @@ export interface AuthorityDashboardProps {
   onSelectComplaint: (id: string | null) => void;
 }
 
-type QueueTab = 'needs_review' | 'urgent_p1' | 'ready_assign' | 'all';
+type QueueTab = 'needs_review' | 'urgent_p1' | 'ready_assign' | 'completed' | 'all';
 
 const DEPARTMENTS: Department[] = [
   'Roads & Public Works',
@@ -125,7 +126,8 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
   onSelectComplaint,
 }) => {
   const { user } = useAuth();
-  const [viewMode, setViewMode] = useState<'queue' | 'crews' | 'analytics' | 'staff'>('queue');
+  const [params] = useSearchParams();
+  const [viewMode, setViewMode] = useState<'queue' | 'crews' | 'analytics' | 'staff'>(() => params.get('tab') === 'staff' ? 'staff' : 'queue');
   const [activeTab, setActiveTab] = useState<QueueTab>('needs_review');
   const [wardFilter, setWardFilter] = useState<string>('ALL');
   const [departmentFilter, setDepartmentFilter] = useState<Department | null>(null);
@@ -135,6 +137,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
   const [dashData, setDashData] = useState<Record<string, unknown> | null>(null);
   const [slaData, setSlaData] = useState<Record<string, unknown> | null>(null);
   const [analyticsErr, setAnalyticsErr] = useState('');
+  const [proofTicket, setProofTicket] = useState<CivicComplaint | null>(null);
 
   useEffect(() => {
     if (USE_MOCK_API) return;
@@ -194,6 +197,8 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
         if (c.priority !== 'P1 Critical') return false;
       } else if (activeTab === 'ready_assign') {
         if (c.stage !== 'Authority Verified') return false;
+      } else if (activeTab === 'completed') {
+        if (c.stage !== 'Resolved' && c.stage !== 'Closed') return false;
       }
 
       if (q) {
@@ -306,6 +311,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
   const getThumbUrl = (c: CivicComplaint) => c.imageUrl;
 
   const renderRowAction = (c: CivicComplaint) => {
+    if (activeTab === 'completed') return <button type="button" onClick={(e) => { e.stopPropagation(); setProofTicket(c); if (!USE_MOCK_API) void fetchComplaintDetail(c.id).then(setProofTicket).catch(() => setProofTicket(c)); }} className="min-h-[40px] rounded-lg border border-[#DDE3EA] bg-white px-3.5 text-sm font-semibold text-[#0F1B2A] hover:bg-[#F5F7FA]">View Proof &amp; Closure</button>;
     const needsReview = c.stage === 'Submitted' || c.stage === 'AI Analyzed';
     const readyAssign = c.stage === 'Authority Verified';
 
@@ -380,12 +386,21 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
       badgeTone: 'bg-[#0F1B2A] text-white',
     },
     {
+      key: 'completed',
+      label: 'Completed',
+      count: jurisdictionComplaints.filter((c) => c.stage === 'Resolved' || c.stage === 'Closed').length,
+      badgeTone: 'bg-emerald-600 text-white',
+    },
+    {
       key: 'all',
       label: 'All Tickets',
       count: jurisdictionComplaints.length,
       badgeTone: 'bg-[#E3E8EE] text-[#0F1B2A]',
     },
   ];
+  const proofEvent = proofTicket?.auditLogs.find((x) => x.newValue === 'Resolved' || x.newValue === 'Closed');
+  const proofSla = proofTicket?.metSla == null ? 'Unavailable' : proofTicket.metSla ? 'Met' : 'Breached';
+  const proofTime = proofTicket?.resolvedAt || proofTicket?.closedAt || proofEvent?.timestamp;
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 sm:px-6 space-y-5 antialiased">
@@ -646,6 +661,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
                             <p data-no-translate="true" className="text-sm text-[#44546A] truncate max-w-[260px] mt-0.5">
                               {c.ward} • {c.department}
                             </p>
+                            {activeTab === 'completed' && <p className="mt-1 text-[10px] leading-relaxed text-[#5B6B7C]">Resolved: {c.resolvedAt || c.closedAt ? new Date(c.resolvedAt || c.closedAt || '').toLocaleString() : 'Unavailable'} · SLA: {c.metSla == null ? 'Unavailable' : c.metSla ? 'Met' : 'Breached'} · Crew: {c.assignedWorkerName || c.assignedWorkerBadgeId || 'Unavailable'}</p>}
                             {dupCount > 1 && (
                               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1F4FE0] mt-0.5">
                                 <Users className="w-3 h-3" strokeWidth={1.75} />
@@ -746,6 +762,7 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
                       <p data-no-translate="true" className="text-sm text-[#44546A] mt-0.5">
                         {c.ward} • {c.department}
                       </p>
+                      {activeTab === 'completed' && <p className="mt-1 text-[11px] leading-relaxed text-[#5B6B7C]">Resolved: {c.resolvedAt || c.closedAt ? new Date(c.resolvedAt || c.closedAt || '').toLocaleString() : 'Unavailable'} · SLA: {c.metSla == null ? 'Unavailable' : c.metSla ? 'Met' : 'Breached'} · Crew: {c.assignedWorkerName || c.assignedWorkerBadgeId || 'Unavailable'}</p>}
                       {dupCount > 1 && (
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-[#1F4FE0] mt-0.5">
                           <Users className="w-3 h-3" strokeWidth={1.75} />
@@ -995,6 +1012,8 @@ export const AuthorityDashboard: React.FC<AuthorityDashboardProps> = ({
       )}
 
       {viewMode === 'staff' && user && <StaffDirectory role={user.role} />}
+
+      {proofTicket && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0F1B2A]/45 p-4" onMouseDown={() => setProofTicket(null)}><section role="dialog" aria-modal="true" aria-labelledby="closure-title" onMouseDown={(e) => e.stopPropagation()} className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#DDE3EA] bg-white p-5"><div className="flex items-start justify-between gap-4 border-b border-[#E3E8EE] pb-4"><div><p className="font-mono text-xs text-[#5B6B7C]">{proofTicket.ticketNumber || proofTicket.id}</p><h2 id="closure-title" className="mt-1 text-lg font-bold text-[#0F1B2A]">View Proof &amp; Closure</h2><p className="mt-1 text-sm text-[#44546A]">{proofTicket.title}</p></div><button type="button" onClick={() => setProofTicket(null)} aria-label="Close proof details" className="rounded-lg border border-[#DDE3EA] p-2 text-[#5B6B7C] hover:bg-[#F5F7FA]"><X className="h-4 w-4" /></button></div><div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-[#DDE3EA] p-3"><h3 className="mb-2 text-xs font-bold text-[#0F1B2A]">Before evidence</h3><CivicMediaImage src={proofTicket.imageUrl} alt="Before repair evidence" className="h-48 w-full rounded-lg bg-[#F5F7FA] object-cover" /></div><div className="rounded-xl border border-emerald-200 p-3"><h3 className="mb-2 text-xs font-bold text-[#147A54]">After evidence</h3><CivicMediaImage src={proofTicket.afterImageUrl} alt="After repair evidence" className="h-48 w-full rounded-lg bg-[#F5F7FA] object-cover" /></div></div><div className="mt-4 grid gap-3 sm:grid-cols-3"><div className="rounded-lg bg-[#F5F7FA] p-3"><p className="text-[10px] font-bold uppercase text-[#5B6B7C]">Resolution time</p><p className="mt-1 text-xs font-semibold text-[#0F1B2A]">{proofTime ? new Date(proofTime).toLocaleString() : 'Timestamp unavailable'}</p></div><div className="rounded-lg bg-[#F5F7FA] p-3"><p className="text-[10px] font-bold uppercase text-[#5B6B7C]">SLA status</p><p className="mt-1 text-xs font-semibold text-[#0F1B2A]">{proofSla}</p></div><div className="rounded-lg bg-[#F5F7FA] p-3"><p className="text-[10px] font-bold uppercase text-[#5B6B7C]">Assigned worker</p><p className="mt-1 text-xs font-semibold text-[#0F1B2A]">{proofTicket.assignedWorkerName || proofTicket.assignedWorkerBadgeId || 'Unavailable'}</p></div></div><div className="mt-3 rounded-lg border border-[#DDE3EA] p-3"><h3 className="text-xs font-bold text-[#0F1B2A]">Closure notes</h3><p className="mt-1 whitespace-pre-wrap text-sm text-[#44546A]">{proofTicket.completionNotes || 'No closure notes were recorded.'}</p></div></section></div>}
 
       <HitlInspectionDrawer
         complaint={selectedTicket}

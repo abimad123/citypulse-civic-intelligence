@@ -21,10 +21,10 @@ export const staffCreateSchema = z.object({
   if (v.role !== 'ADMIN' && !v.municipalityId) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['municipalityId'], message: 'Municipality is required for Authority and Worker accounts' });
   }
-  if (v.role !== 'ADMIN' && !v.departmentId) {
+  if (v.role === 'WORKER' && !v.departmentId) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['departmentId'], message: 'Department is required for Authority and Worker accounts' });
   }
-  if (v.role !== 'ADMIN' && !v.wardId) {
+  if (v.role === 'WORKER' && !v.wardId) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['wardId'], message: 'Ward is required for Authority and Worker accounts' });
   }
   if (v.role === 'ADMIN' && (v.departmentId || v.wardId) && !v.municipalityId) {

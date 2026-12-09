@@ -29,6 +29,7 @@ import {
   type IndianLocationValue,
 } from '../components/common/IndianLocationSelector';
 import { EvidencePhotoGallery } from '../components/common/EvidencePhotoGallery';
+import { TicketChat } from '../components/common/TicketChat';
 import { CivicMediaImage } from '../components/common/CivicMediaImage';
 import { createComplaint, USE_MOCK_API, fetchComplaintTimeline } from '../services/api';
 
@@ -1379,6 +1380,7 @@ export const CitizenPortal: React.FC<CitizenPortalProps> = ({
                     {isExpanded && (
                       <div className="p-4 sm:p-5 border-t border-[#E3E8EE] bg-[#F5F7FA] space-y-5">
                         {!USE_MOCK_API && <div className="rounded-xl border border-[#DDE3EA] bg-white p-4 space-y-2"><h5 className="text-sm font-bold text-[#0F1B2A]">Live Status Timeline</h5>{timeline[ticket.id]?.length ? timeline[ticket.id].map((ev) => <div key={String(ev.id)} className="flex justify-between gap-3 text-xs text-[#44546A]"><span>{String(ev.toStageLabel || ev.eventType || 'Update')} · {String(ev.actor || 'System')}</span><time>{ev.createdAt ? new Date(String(ev.createdAt)).toLocaleString() : ''}</time></div>) : <p className="text-xs text-[#5B6B7C]">Loading or no timeline events are available.</p>}</div>}
+                        {!USE_MOCK_API && <TicketChat ticketId={ticket.id} />}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                           <div className="rounded-xl border border-[#DDE3EA] bg-white p-4 space-y-3">
                             <h5 className="text-sm font-bold text-[#0F1B2A]">Your Original Report</h5>

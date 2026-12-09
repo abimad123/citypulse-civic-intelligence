@@ -41,6 +41,9 @@ const EnvSchema = z.object({
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default('CityPulse <onboarding@resend.dev>'),
   CONTACT_EMAIL: z.string().trim().optional().transform((v) => (v ? v : undefined)).pipe(z.string().email().optional()),
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().default('mailto:security@citypulse.ai'),
 
   STORAGE_PROVIDER: z.enum(['local', 'supabase']).default('local'),
   LOCAL_UPLOAD_DIR: z.string().default('./uploads'),

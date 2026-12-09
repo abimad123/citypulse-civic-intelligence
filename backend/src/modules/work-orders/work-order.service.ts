@@ -170,6 +170,12 @@ export async function startWorkOrder(p: AuthPrincipal, id: string) {
       toStage: to,
       changes: { workOrderId: id },
     });
+    await notify(tx, [w.complaint.reporterId], {
+      type: 'WORK_STARTED',
+      title: `Work started on ${w.complaint.ticketNumber}`,
+      body: 'The assigned field crew has started the repair at the reported location.',
+      complaintId: w.complaintId,
+    });
   });
   return getWorkOrder(p, id);
 }
@@ -255,7 +261,7 @@ export async function submitVerification(
         reason: input.notes,
         changes: { workOrderId: id, afterPhotos: afterCount },
       });
-      await notify(tx, await authoritiesFor(tx, w.complaint), {
+      await notify(tx, [...new Set([...await authoritiesFor(tx, w.complaint), w.complaint.reporterId])], {
         type: 'VERIFICATION_SUBMITTED',
         title: `Repair evidence submitted: ${w.complaint.ticketNumber}`,
         body: input.notes,

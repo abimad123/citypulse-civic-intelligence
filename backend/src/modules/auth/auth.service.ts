@@ -54,7 +54,7 @@ export async function listStaff(p: AuthPrincipal) {
     }),
     prisma.municipality.findMany({
       where: { isActive: true, ...(scope ? { id: { in: scope } } : {}) },
-      select: { id: true, name: true },
+      select: { id: true, name: true, state: true },
       orderBy: { name: 'asc' },
     }),
   ]);
@@ -101,7 +101,7 @@ export async function createStaff(p: AuthPrincipal, input: StaffInput) {
   if (p.role === 'AUTHORITY' && municipalityId && !mids.includes(municipalityId)) {
     throw new AppError(403, 'FORBIDDEN', 'You can only provision accounts in your assigned municipality');
   }
-  if (input.role !== 'ADMIN' && !municipalityId) {
+  if ((input.role === 'AUTHORITY' || input.role === 'WORKER') && !municipalityId) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Municipality is required for Authority and Worker accounts');
   }
   const [department, ward] = await Promise.all([
@@ -114,6 +114,7 @@ export async function createStaff(p: AuthPrincipal, input: StaffInput) {
   ]);
   if (input.departmentId && !department) throw new AppError(400, 'VALIDATION_ERROR', 'Department does not belong to the selected municipality');
   if (input.wardId && !ward) throw new AppError(400, 'VALIDATION_ERROR', 'Ward does not belong to the selected municipality');
+  if (input.role === 'WORKER' && (!department || !ward)) throw new AppError(400, 'VALIDATION_ERROR', 'Field workers require a department and ward');
   if (p.role === 'AUTHORITY' && department && ward && !grants.some((g) =>
     g.municipalityId === municipalityId &&
     (!g.departmentId || g.departmentId === department.id) &&

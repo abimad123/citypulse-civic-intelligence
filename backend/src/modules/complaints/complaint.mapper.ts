@@ -11,6 +11,11 @@ export const complaintListInclude = {
   ward: { select: { id: true, name: true } },
   media: { orderBy: { createdAt: 'asc' } },
   triageResults: { orderBy: { createdAt: 'desc' }, take: 1 },
+  workOrders: {
+    orderBy: { createdAt: 'desc' },
+    take: 1,
+    include: { worker: { select: { id: true, name: true, badgeId: true } } },
+  },
   _count: {
     select: {
       duplicateCandidates: { where: { status: { not: 'NOT_DUPLICATE' } } },
@@ -65,6 +70,7 @@ export function toComplaintSummary(c: ListRow, viewer: Viewer) {
   const photo = reportPhotos[0];
   const after = [...c.media].reverse().find((m) => m.kind === 'AFTER_PHOTO');
   const duplicateCount = (c._count?.duplicateCandidates ?? 0) + (c._count?.duplicateOf ?? 0);
+  const work = c.workOrders?.[0];
   return {
     id: c.id,
     ticketNumber: c.ticketNumber,
@@ -91,6 +97,8 @@ export function toComplaintSummary(c: ListRow, viewer: Viewer) {
     imageUrl: photo ? signMediaUrl(photo.id) : '',
     imageUrls: reportPhotos.map((m) => signMediaUrl(m.id)),
     afterImageUrl: after ? signMediaUrl(after.id) : '',
+    assignedWorkerName: (viewer.isStaff || c.reporterId === viewer.userId) ? work?.worker.name ?? null : null,
+    assignedWorkerBadgeId: (viewer.isStaff || c.reporterId === viewer.userId) ? work?.worker.badgeId ?? null : null,
     visionConfidence: modelResult ? (triage.imageConfidence ?? null) : null,
     nlpConfidence: modelResult ? (triage.textConfidence ?? null) : null,
     fusionScore: modelResult ? (triage.fusionScore ?? null) : null,

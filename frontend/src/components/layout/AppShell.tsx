@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   UserCheck,
   Loader2,
+  Bell,
 } from 'lucide-react';
 import type { CivicComplaint } from '../../types/civic';
 import { useAuth } from '../../context/AuthContext';
@@ -29,11 +30,12 @@ import { GisHotspotMap } from '../../pages/GisHotspotMap';
 import { CityPulseLogo } from '../common/CityPulseLogo';
 import { BhashiniLanguageMenu } from '../common/BhashiniLanguageMenu';
 import { useLanguage } from '../../context/LanguageContext';
+import { usePushNotifications } from '../../hooks/usePushNotifications';
 
 export type TabKey = 'authority' | 'map' | 'citizen' | 'worker';
 export type CitizenSubRoute = 'report' | 'submission' | 'profile';
 export type WorkerSubRoute = 'queue' | 'completed' | 'profile';
-export type AuthoritySubRoute = 'dashboard' | 'profile';
+export type AuthoritySubRoute = 'dashboard' | 'profile' | 'staff';
 
 interface AppShellProps {
   complaints: CivicComplaint[];
@@ -66,6 +68,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 }) => {
   const { user, logout, canAccessPortal } = useAuth();
   const { isTranslating } = useLanguage();
+  const push = usePushNotifications(user?.id);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [selectedComplaintId, setSelectedComplaintId] = useState<string | null>(null);
   const complaintCount = complaints.length;
@@ -204,6 +207,8 @@ export const AppShell: React.FC<AppShellProps> = ({
             <span className="h-1.5 w-1.5 rounded-full bg-[#1E9E6A] animate-pulse" />
             <span className="inline-flex items-center gap-1.5"><span>AI Pipeline: Online • 98.4% SLA</span>{isTranslating && <Loader2 className="h-3 w-3 animate-spin" aria-label="Translating page" />}</span>
           </div>
+          {!push.mock && push.supported && push.state !== 'subscribed' && push.state !== 'disabled' && <button type="button" onClick={() => void push.enable()} disabled={push.busy} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#DDE3EA] bg-white px-2.5 text-xs font-semibold text-[#44546A] hover:bg-[#F5F7FA] disabled:opacity-50"><Bell className="h-3.5 w-3.5 text-[#1F4FE0]" />{push.busy ? 'Enabling' : 'Enable alerts'}</button>}
+          {!push.mock && push.state === 'subscribed' && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-[#147A54]"><Bell className="h-3 w-3" />Alerts on</span>}
           <BhashiniLanguageMenu />
           <button onClick={onNavigateHome} className="flex items-center gap-1.5 rounded-lg border border-[#E3E8EE] px-2 py-1.5 text-xs font-semibold text-[#44546A] transition-colors hover:bg-[#F5F7FA] hover:text-[#0F1B2A] sm:px-3">
             <ArrowLeft className="w-3.5 h-3.5 text-[#5B6B7C]" strokeWidth={1.75} />
@@ -356,6 +361,16 @@ export const AppShell: React.FC<AppShellProps> = ({
                     {!isCollapsed && activeTab === 'authority' && authoritySubRoute === 'profile' && <span className="h-1.5 w-1.5 rounded-full bg-[#1F4FE0]" />}
                   </button>
                 )}
+              {(user?.role === 'authority' || user?.role === 'admin') && (
+                <button
+                  onClick={() => onNavigateAuthoritySubRoute?.('staff')}
+                  className={`w-full flex items-center ${isCollapsed ? 'justify-center px-2' : 'justify-between px-3'} py-2.5 rounded-lg text-xs font-semibold ${activeTab === 'authority' && authoritySubRoute === 'staff' ? 'bg-[#F5F7FA] text-[#0F1B2A] border border-[#DDE3EA] shadow-2xs' : 'text-[#44546A] hover:bg-[#F5F7FA]/70 hover:text-[#0F1B2A]'}`}
+                  title={isCollapsed ? 'Staff & Roles' : undefined}
+                >
+                  <div className="flex items-center gap-2.5"><UserCog className="w-4 h-4" strokeWidth={1.75} />{!isCollapsed && <span>Staff &amp; Roles</span>}</div>
+                  {!isCollapsed && activeTab === 'authority' && authoritySubRoute === 'staff' && <span className="h-1.5 w-1.5 rounded-full bg-[#1F4FE0]" />}
+                </button>
+              )}
               </div>
             )}
           </div>

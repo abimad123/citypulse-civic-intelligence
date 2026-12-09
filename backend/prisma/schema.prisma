@@ -169,11 +169,13 @@ enum NotificationType {
   COMPLAINT_REJECTED
   WORKER_ASSIGNED
   WORK_ORDER_ASSIGNED
+  WORK_STARTED
   VERIFICATION_SUBMITTED
   COMPLAINT_RESOLVED
   RESOLUTION_DISPUTED
   COMPLAINT_REOPENED
   COMPLAINT_CLOSED
+  CHAT_MESSAGE
 }
 
 // ───────────────────────── Identity & access ─────────────────────────
@@ -207,6 +209,8 @@ model User {
   events            ComplaintEvent[]
   resolutionReviews ResolutionReview[]
   notifications     Notification[]
+  pushSubscriptions PushSubscription[]
+  messages          ComplaintMessage[]
   uploadedMedia     ComplaintMedia[]
   duplicateReviews  DuplicateCandidate[]
   idempotencyKeys   IdempotencyKey[]
@@ -492,6 +496,7 @@ model Complaint {
   events                ComplaintEvent[]
   resolutionReviews     ResolutionReview[]
   notifications         Notification[]
+  messages              ComplaintMessage[]
 
   @@index([reporterId])
   @@index([stage])
@@ -670,6 +675,35 @@ model Notification {
   complaint Complaint? @relation(fields: [complaintId], references: [id])
 
   @@index([userId, readAt])
+}
+
+model PushSubscription {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  endpoint  String   @unique @db.Text
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model ComplaintMessage {
+  id         String   @id @default(uuid()) @db.Uuid
+  complaintId String  @db.Uuid
+  senderId   String   @db.Uuid
+  senderRole UserRole
+  senderName String
+  text       String   @db.VarChar(2000)
+  createdAt  DateTime @default(now())
+
+  complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  sender    User      @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([complaintId, createdAt])
 }
 
 model IdempotencyKey {

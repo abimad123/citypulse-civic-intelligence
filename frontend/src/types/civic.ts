@@ -67,6 +67,9 @@ export interface CivicComplaint {
   overallScore?: number | null;
   slaHoursRemaining: number | null;
   slaDeadline?: string | null;
+  resolvedAt?: string | null;
+  closedAt?: string | null;
+  metSla?: boolean | null;
   duplicateCount?: number;
   citizenReportCount?: number;
   deduplicated?: boolean;

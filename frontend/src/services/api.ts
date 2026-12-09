@@ -87,7 +87,7 @@ export interface StaffRow {
 export interface StaffDirectoryData {
   items: StaffRow[];
   options: {
-    municipalities: { id: string; name: string }[];
+    municipalities: { id: string; name: string; state: string }[];
     departments: { id: string; name: string; municipalityId: string }[];
     wards: { id: string; name: string; municipalityId: string }[];
   };
@@ -102,6 +102,23 @@ export interface StaffCreateInput {
   departmentId?: string;
   wardId?: string;
   phone?: string;
+}
+
+export interface NewMunicipalityInput {
+  code: string;
+  name: string;
+  state: string;
+  district?: string;
+  centerLatitude: number;
+  centerLongitude: number;
+  serviceRadiusMetres: number;
+}
+
+export interface NewWardInput {
+  municipalityId: string;
+  code: string;
+  name: string;
+  pincode?: string;
 }
 
 export interface ComplaintInput {
@@ -307,6 +324,37 @@ export async function createStaffAccount(input: StaffCreateInput) {
   }, false);
 }
 
+export async function fetchTicketMessages(id: string) {
+  return request<{ id: string; senderId: string; senderRole: string; senderName: string; text: string; timestamp: string }[]>(`/complaints/${id}/messages`);
+}
+
+export async function sendTicketMessage(id: string, text: string) {
+  return request<{ id: string; senderId: string; senderRole: string; senderName: string; text: string; timestamp: string }>(`/complaints/${id}/messages`, { method: 'POST', body: JSON.stringify({ text }) }, false);
+}
+
+export async function savePushSubscription(sub: PushSubscription) {
+  return request('/notifications/push-subscriptions', {
+    method: 'POST',
+    body: JSON.stringify(sub.toJSON()),
+  }, false);
+}
+
+export async function fetchPushPublicKey() {
+  return request<{ publicKey: string | null }>('/notifications/push-public-key');
+}
+
+export async function removePushSubscription(endpoint: string) {
+  return request('/notifications/push-subscriptions', { method: 'DELETE', body: JSON.stringify({ endpoint }) }, false);
+}
+
+export async function createMunicipality(input: NewMunicipalityInput) {
+  return request<{ id: string; name: string; state: string }>('/admin/municipalities', { method: 'POST', body: JSON.stringify(input) }, false);
+}
+
+export async function createWard(input: NewWardInput) {
+  return request<{ id: string; name: string; municipalityId: string }>('/admin/wards', { method: 'POST', body: JSON.stringify(input) }, false);
+}
+
 export async function apiLogout() {
   const refreshToken = localStorage.getItem(RT);
   try {
@@ -497,6 +545,9 @@ function mapComplaint(v: Record<string, unknown>): CivicComplaint {
     overallScore: safeNum(v.overallScore ?? v.fusionScore),
     slaHoursRemaining: safeNum(v.slaHoursRemaining),
     slaDeadline: typeof v.slaDueAt === 'string' ? v.slaDueAt : null,
+    resolvedAt: typeof v.resolvedAt === 'string' ? v.resolvedAt : null,
+    closedAt: typeof v.closedAt === 'string' ? v.closedAt : null,
+    metSla: typeof v.metSla === 'boolean' ? v.metSla : null,
     createdAt: String(v.createdAt ?? new Date().toISOString()),
     auditLogs: Array.isArray(v.auditLogs) ? v.auditLogs as AuditLogEntry[] : Array.isArray(v.auditTrail) ? v.auditTrail as AuditLogEntry[] : [],
   } as CivicComplaint;

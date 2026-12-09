@@ -68,6 +68,7 @@ const PortalView: React.FC<PortalViewProps> = ({
 }) => {
   const { portalId } = useParams<{ portalId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, canAccessPortal, loginAsDemo } = useAuth();
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [liveRows, setLiveRows] = useState<CivicComplaint[] | null>(null);
@@ -300,7 +301,7 @@ const PortalView: React.FC<PortalViewProps> = ({
       activeTab={activeTab}
       subRoute={subRoute}
       workerSubRoute={workerSubRoute}
-      authoritySubRoute={authoritySubRoute}
+      authoritySubRoute={location.search.includes('tab=staff') ? 'staff' : authoritySubRoute}
       onTabChange={(tab: TabKey) => navigate(tab === 'map' ? '/authority/map' : `/${tab}`)}
       onNavigateHome={() => navigate('/')}
       onNavigateSubRoute={(sub) => {
@@ -324,6 +325,8 @@ const PortalView: React.FC<PortalViewProps> = ({
       onNavigateAuthoritySubRoute={(sub) => {
         if (sub === 'profile') {
           navigate('/authority/profile');
+        } else if (sub === 'staff') {
+          navigate('/authority?tab=staff');
         } else {
           navigate('/authority');
         }

@@ -17,6 +17,7 @@ import {
 import type { AuditLogEntry, CivicComplaint, PriorityTier } from '../../types/civic';
 import { EvidencePhotoGallery } from '../common/EvidencePhotoGallery';
 import { CivicMediaImage } from '../common/CivicMediaImage';
+import { TicketChat } from '../common/TicketChat';
 import { acceptWorkOrder, addWorkOrderProgress, startWorkOrder, verifyRepair, USE_MOCK_API } from '../../services/api';
 
 export interface FieldExecutionDrawerProps {
@@ -544,6 +545,7 @@ export const FieldExecutionDrawer: React.FC<FieldExecutionDrawerProps> = ({
               ))}
             </div>
           )}
+          {!USE_MOCK_API && complaint.workOrderId && <TicketChat ticketId={complaint.id} />}
         </section>
       </aside>
       {cameraOpen && (

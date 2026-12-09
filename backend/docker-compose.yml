@@ -47,6 +47,9 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: '${EMAIL_FROM:-CityPulse <onboarding@resend.dev>}'
       CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:security@citypulse.ai}
     depends_on:
       migrate:
         condition: service_completed_successfully

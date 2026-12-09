@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Loader2, Plus, RefreshCw, ShieldCheck, UserCog, Users, Wrench } from 'lucide-react';
-import { createStaffAccount, fetchStaffDirectory, USE_MOCK_API, type StaffCreateInput, type StaffDirectoryData, type StaffRole } from '../../services/api';
+import { createMunicipality, createStaffAccount, createWard, fetchStaffDirectory, USE_MOCK_API, type StaffCreateInput, type StaffDirectoryData, type StaffRole } from '../../services/api';
 import type { UserRole } from '../../types/auth';
 
 type Props = { role: UserRole };
@@ -20,8 +20,14 @@ export const StaffDirectory: React.FC<Props> = ({ role }) => {
   const [open, setOpen] = useState(false);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
+  const [stateFilter, setStateFilter] = useState('');
+  const [addMode, setAddMode] = useState<'municipality' | 'ward' | null>(null);
+  const [muni, setMuni] = useState({ code: '', name: '', state: '', district: '', centerLatitude: '', centerLongitude: '', serviceRadiusMetres: '25000' });
+  const [ward, setWard] = useState({ code: '', name: '', pincode: '' });
   const [form, setForm] = useState<StaffCreateInput>({ name: '', email: '', password: '', role: 'AUTHORITY' });
   const isAdmin = role === 'admin';
+  const states = useMemo(() => [...new Set(data?.options.municipalities.map((item) => item.state) || [])].sort(), [data]);
+  const municipalities = useMemo(() => data?.options.municipalities.filter((item) => !stateFilter || item.state === stateFilter) || [], [data, stateFilter]);
 
   const load = async () => {
     if (USE_MOCK_API) {
@@ -55,6 +61,8 @@ export const StaffDirectory: React.FC<Props> = ({ role }) => {
     setMsg('');
     try {
       const input = { ...form };
+      if (form.role !== 'WORKER') delete input.departmentId;
+      if (form.role === 'AUTHORITY') delete input.wardId;
       if (!input.municipalityId) delete input.municipalityId;
       if (!input.departmentId) delete input.departmentId;
       if (!input.wardId) delete input.wardId;
@@ -66,6 +74,41 @@ export const StaffDirectory: React.FC<Props> = ({ role }) => {
       await load();
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Unable to create the staff account.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addMuni = async () => {
+    setSaving(true);
+    setErr('');
+    try {
+      const item = await createMunicipality({ ...muni, centerLatitude: Number(muni.centerLatitude), centerLongitude: Number(muni.centerLongitude), serviceRadiusMetres: Number(muni.serviceRadiusMetres) });
+      setStateFilter(item.state);
+      setForm({ ...form, municipalityId: item.id, departmentId: '', wardId: '' });
+      setAddMode(null);
+      await load();
+      setMsg('Municipality created. Add its wards and departments through municipal setup.');
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Unable to create municipality.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addWard = async () => {
+    if (!form.municipalityId) return;
+    setSaving(true);
+    setErr('');
+    try {
+      const item = await createWard({ municipalityId: form.municipalityId, ...ward, ...(ward.pincode ? { pincode: ward.pincode } : {}) });
+      setForm({ ...form, wardId: item.id });
+      setWard({ code: '', name: '', pincode: '' });
+      setAddMode(null);
+      await load();
+      setMsg('Ward created and selected.');
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Unable to create ward.');
     } finally {
       setSaving(false);
     }
@@ -105,10 +148,14 @@ export const StaffDirectory: React.FC<Props> = ({ role }) => {
           <label className="space-y-1 text-xs font-semibold text-[#44546A]">Work email<input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="h-10 w-full rounded-lg border border-[#DDE3EA] bg-[#F5F7FA] px-3 text-sm font-normal text-[#0F1B2A] outline-none focus:border-[#1F4FE0]" /></label>
           <label className="space-y-1 text-xs font-semibold text-[#44546A]">Initial password<input required type="password" minLength={8} maxLength={128} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="h-10 w-full rounded-lg border border-[#DDE3EA] bg-[#F5F7FA] px-3 text-sm font-normal text-[#0F1B2A] outline-none focus:border-[#1F4FE0]" /><span className="block text-[10px] font-normal text-[#7A8999]">Must contain a letter and a number.</span></label>
           <label className="space-y-1 text-xs font-semibold text-[#44546A]">Account role<select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as StaffRole })} className="h-10 w-full rounded-lg border border-[#DDE3EA] bg-[#F5F7FA] px-3 text-sm font-normal text-[#0F1B2A] outline-none focus:border-[#1F4FE0]">{roles.filter((item) => item.key !== 'ADMIN' || isAdmin).map((item) => <option key={item.key} value={item.key}>{item.name}</option>)}</select></label>
-          <label className="space-y-1 text-xs font-semibold text-[#44546A]">Municipality<select required={form.role !== 'ADMIN'} value={form.municipalityId || ''} onChange={(e) => setForm({ ...form, municipalityId: e.target.value, departmentId: '', wardId: '' })} className="h-10 w-full rounded-lg border border-[#DDE3EA] bg-[#F5F7FA] px-3 text-sm font-normal text-[#0F1B2A] outline-none focus:border-[#1F4FE0]"><option value="">{form.role === 'ADMIN' ? 'Global Admin' : 'Select municipality'}</option>{data.options.municipalities.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          <label className="space-y-1 text-xs font-semibold text-[#44546A]">Department<select required={form.role !== 'ADMIN'} value={form.departmentId || ''} onChange={(e) => setForm({ ...form, departmentId: e.target.value })} disabled={!form.municipalityId} className="h-10 w-full rounded-lg border border-[#DDE3EA] bg-[#F5F7FA] px-3 text-sm font-normal text-[#0F1B2A] outline-none focus:border-[#1F4FE0] disabled:opacity-60"><option value="">{form.role === 'ADMIN' ? 'No department' : 'Select department'}</option>{deps.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          <label className="space-y-1 text-xs font-semibold text-[#44546A]">Ward<select required={form.role !== 'ADMIN'} value={form.wardId || ''} onChange={(e) => setForm({ ...form, wardId: e.target.value })} disabled={!form.municipalityId} className="h-10 w-full rounded-lg border border-[#DDE3EA] bg-[#F5F7FA] px-3 text-sm font-normal text-[#0F1B2A] outline-none focus:border-[#1F4FE0] disabled:opacity-60"><option value="">{form.role === 'ADMIN' ? 'No ward' : 'Select ward'}</option>{wards.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          <label className="space-y-1 text-xs font-semibold text-[#44546A]">State / UT<select required={form.role !== 'ADMIN'} value={stateFilter} onChange={(e) => { setStateFilter(e.target.value); setForm({ ...form, municipalityId: '', departmentId: '', wardId: '' }); }} disabled={form.role === 'ADMIN'} className="h-10 w-full rounded-lg border border-[#DDE3EA] bg-[#F5F7FA] px-3 text-sm text-[#0F1B2A]"><option value="">Select State / UT</option>{states.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+          <label className="space-y-1 text-xs font-semibold text-[#44546A]">Municipality<select required={form.role !== 'ADMIN'} value={form.municipalityId || ''} onChange={(e) => setForm({ ...form, municipalityId: e.target.value, departmentId: '', wardId: '' })} disabled={form.role === 'ADMIN'} className="h-10 w-full rounded-lg border border-[#DDE3EA] bg-[#F5F7FA] px-3 text-sm font-normal text-[#0F1B2A] outline-none focus:border-[#1F4FE0]"><option value="">{form.role === 'ADMIN' ? 'Global Admin' : 'Select municipality'}</option>{municipalities.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          {form.role === 'WORKER' && <label className="space-y-1 text-xs font-semibold text-[#44546A]">Department<select required value={form.departmentId || ''} onChange={(e) => setForm({ ...form, departmentId: e.target.value })} className="h-10 w-full rounded-lg border border-[#DDE3EA] bg-[#F5F7FA] px-3 text-sm font-normal text-[#0F1B2A] outline-none focus:border-[#1F4FE0]"><option value="">Select department</option>{deps.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+          {form.role !== 'ADMIN' && <label className="space-y-1 text-xs font-semibold text-[#44546A]">Ward<select required={form.role === 'WORKER'} value={form.wardId || ''} onChange={(e) => setForm({ ...form, wardId: e.target.value })} disabled={!form.municipalityId} className="h-10 w-full rounded-lg border border-[#DDE3EA] bg-[#F5F7FA] px-3 text-sm font-normal text-[#0F1B2A] outline-none focus:border-[#1F4FE0] disabled:opacity-60"><option value="">{form.role === 'AUTHORITY' ? 'All wards' : 'Select ward'}</option>{wards.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
         </div>
+        {isAdmin && <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => setAddMode('municipality')} className="text-xs font-semibold text-[#1F4FE0] hover:underline">+ Add New Municipality / State</button>{form.municipalityId && <button type="button" onClick={() => setAddMode('ward')} className="text-xs font-semibold text-[#1F4FE0] hover:underline">+ Add New Ward</button>}</div>}
+        {addMode === 'municipality' && <div className="mt-4 rounded-lg border border-[#DDE3EA] bg-[#F5F7FA] p-4"><h4 className="mb-3 text-sm font-bold text-[#0F1B2A]">Add municipality</h4><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{(['code', 'name', 'state', 'district', 'centerLatitude', 'centerLongitude', 'serviceRadiusMetres'] as const).map((key) => <label key={key} className="text-xs font-semibold text-[#44546A]">{key}<input required={key !== 'district'} value={muni[key]} onChange={(e) => setMuni({ ...muni, [key]: e.target.value })} className="mt-1 h-9 w-full rounded border border-[#DDE3EA] bg-white px-2 text-sm font-normal" /></label>)}</div><div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => setAddMode(null)} className="rounded border border-[#DDE3EA] bg-white px-3 py-2 text-xs">Cancel</button><button type="button" onClick={() => void addMuni()} disabled={saving || !muni.code || !muni.name || !muni.state || !muni.centerLatitude || !muni.centerLongitude} className="rounded bg-[#1F4FE0] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Create municipality</button></div></div>}
+        {addMode === 'ward' && <div className="mt-4 rounded-lg border border-[#DDE3EA] bg-[#F5F7FA] p-4"><h4 className="mb-3 text-sm font-bold text-[#0F1B2A]">Add ward</h4><div className="grid gap-2 sm:grid-cols-3">{(['code', 'name', 'pincode'] as const).map((key) => <label key={key} className="text-xs font-semibold text-[#44546A]">{key}<input required={key !== 'pincode'} value={ward[key]} onChange={(e) => setWard({ ...ward, [key]: e.target.value })} className="mt-1 h-9 w-full rounded border border-[#DDE3EA] bg-white px-2 text-sm font-normal" /></label>)}</div><div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => setAddMode(null)} className="rounded border border-[#DDE3EA] bg-white px-3 py-2 text-xs">Cancel</button><button type="button" onClick={() => void addWard()} disabled={saving || !ward.code || !ward.name} className="rounded bg-[#1F4FE0] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Create ward</button></div></div>}
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" onClick={() => setOpen(false)} disabled={saving} className="h-10 rounded-lg border border-[#DDE3EA] bg-white px-4 text-sm font-semibold text-[#44546A] hover:bg-[#F5F7FA]">Cancel</button>
           <button type="submit" disabled={saving} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#1F4FE0] px-4 text-sm font-semibold text-white hover:bg-[#1940B8] disabled:opacity-60">{saving && <Loader2 className="h-4 w-4 animate-spin" />}Create account</button>

@@ -78,6 +78,25 @@ export async function sendPasswordResetEmail(input: PasswordResetEmail): Promise
   return sendOtpEmail(input, 'password-reset');
 }
 
+export async function sendTicketNotificationEmail(input: { to: string; title: string; body: string; ticketNumber: string }) {
+  if (env.EMAIL_PROVIDER === 'console') {
+    logger.info({ provider: 'console', recipient: input.to, ticketNumber: input.ticketNumber, event: input.title }, 'Ticket email notification skipped');
+    return;
+  }
+  try {
+    const text = `${input.title}\n\n${input.body}\n\nTicket: ${input.ticketNumber}\nSign in to CityPulse to view the update.`;
+    const html = `<div style="font-family:Arial,sans-serif;color:#0f1b2a;max-width:560px;margin:0 auto"><h1 style="font-size:22px">${escapeHtml(input.title)}</h1><p>${escapeHtml(input.body)}</p><p style="color:#5b6b7c">Ticket: ${escapeHtml(input.ticketNumber)}</p><p>Sign in to CityPulse to view the update.</p></div>`;
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: env.EMAIL_FROM, to: [input.to], subject: `CityPulse: ${input.title}`, text, html }),
+    });
+    if (!res.ok) logger.error({ status: res.status, recipient: input.to, ticketNumber: input.ticketNumber }, 'Ticket email notification failed');
+  } catch (err) {
+    logger.error({ err, recipient: input.to, ticketNumber: input.ticketNumber }, 'Ticket email notification failed');
+  }
+}
+
 export interface ContactInquiry {
   name: string; email: string; topic: string; ticketId?: string; message: string;
 }
