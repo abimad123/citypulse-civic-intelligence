@@ -1,7 +1,10 @@
-import webpush from 'web-push';
+import { createRequire } from 'node:module';
 import { prisma } from '../../db/prisma.js';
 import { env } from '../../config/env.js';
 import { logger } from '../../utils/logger.js';
+
+const require = createRequire(import.meta.url);
+const webpush = require('web-push') as typeof import('web-push');
 
 let ready = false;
 
