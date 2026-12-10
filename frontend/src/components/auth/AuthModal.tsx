@@ -668,6 +668,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       <div className="relative">
                         <input
                           type={showSignInPassword ? 'text' : 'password'}
+                          autoComplete="current-password"
                           value={signInPassword}
                           onChange={(e) => {
                             setSignInPassword(e.target.value);
@@ -779,6 +780,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       <div className="relative">
                         <input
                           type={showSignUpPassword ? 'text' : 'password'}
+                          autoComplete="new-password"
                           value={signUpPassword}
                           onChange={(e) => {
                             setSignUpPassword(e.target.value);

@@ -87,7 +87,10 @@ const PortalView: React.FC<PortalViewProps> = ({
     }
     let live = true;
     const load = activeTab === 'worker' ? fetchWorkOrders() : fetchComplaints();
-    load.then((res) => { if (live) setLiveRows(res.items); }).catch(() => { if (live) setLiveRows([]); });
+    load.then((res) => { if (live) setLiveRows(res.items); }).catch((err: unknown) => {
+      if (live) setLiveRows([]);
+      console.warn('CityPulse portal data request failed', err);
+    });
     return () => { live = false; };
   }, [activeTab, user?.id]);
 

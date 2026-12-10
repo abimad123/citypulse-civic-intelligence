@@ -18,6 +18,23 @@ const API_ORIGIN = new URL(API_BASE_URL).origin;
 const AT = 'citypulse_access_token';
 const RT = 'citypulse_refresh_token';
 
+function apiError(raw: { data?: unknown; error?: { message?: string; details?: unknown }; message?: string } | null, status: number, method: string, path: string) {
+  const msg = raw?.error?.message || raw?.message || `Request failed (${status})`;
+  const details = Array.isArray(raw?.error?.details)
+    ? raw.error.details.flatMap((item) => {
+      if (!item || typeof item !== 'object') return [];
+      const issue = item as { path?: unknown; message?: unknown };
+      return [
+        [typeof issue.path === 'string' && issue.path ? issue.path : '', typeof issue.message === 'string' ? issue.message : '']
+          .filter(Boolean)
+          .join(': '),
+      ].filter(Boolean);
+    })
+    : [];
+  const info = details.length ? `: ${details.join('; ')}` : '';
+  return new Error(`${method} ${path} failed (${status}): ${msg}${info}`);
+}
+
 export interface HitlDecisionPayload {
   complaintId: string;
   decision: 'confirm' | 'override';
@@ -238,8 +255,8 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
     throw new Error(`CityPulse API is unreachable at ${API_BASE_URL}. Check VITE_API_BASE_URL, backend availability, and CORS settings.`);
   }
   if (res.status === 401 && retry && await refreshAccess()) return request<T>(path, init, false);
-  const raw = await res.json().catch(() => null) as { data?: T; error?: { message?: string }; message?: string } | null;
-  if (!res.ok) throw new Error(raw?.error?.message || raw?.message || `Request failed (${res.status})`);
+  const raw = await res.json().catch(() => null) as { data?: T; error?: { message?: string; details?: unknown }; message?: string } | null;
+  if (!res.ok) throw apiError(raw, res.status, init.method?.toUpperCase() ?? 'GET', path);
   return raw && Object.hasOwn(raw, 'data') ? raw.data as T : raw as T;
 }
 
@@ -469,9 +486,9 @@ async function requestRows(path: string, retry = true) {
   } catch {
     throw new Error('CityPulse API is unavailable. Check the backend URL and try again.');
   }
-  const raw = await res.json().catch(() => null) as { data?: unknown; meta?: PageInfo; error?: { message?: string } } | null;
+  const raw = await res.json().catch(() => null) as { data?: unknown; meta?: PageInfo; error?: { message?: string; details?: unknown } } | null;
   if (res.status === 401 && retry && await refreshAccess()) return requestRows(path, false);
-  if (!res.ok) throw new Error(raw?.error?.message || `Request failed (${res.status})`);
+  if (!res.ok) throw apiError(raw, res.status, 'GET', path);
   const body = raw?.data as unknown;
   const box = body && typeof body === 'object' && !Array.isArray(body) ? body as { items?: unknown[]; pagination?: PageInfo; meta?: PageInfo } : null;
   const rows = Array.isArray(body) ? body : Array.isArray(box?.items) ? box.items : [];
